@@ -274,6 +274,186 @@ def load_world_pack() -> WorldPack:
     )
 
 
+# ---------------- 人设词元包（preset + tier1 自动抽词，缓存于 life.json） ----------------
+#
+# 设计（2026-12 定稿）：
+# - 来源只有两处：人设预设的性格/习惯小节（preset，w4）、tier1 身份记忆（t1，w3）。
+#   tier2/3/4 实测不进：t2 是剧情回忆（时态与情绪尺度都不对）、t3 是世界知识
+#   （实测线上实例的 t3 里混着 56 条异世界词条，直接污染日程）、t4 是群友客串。
+# - 缓存放 life.json 的 persona_pack 段，按**源的 md5** 失效：源没变零模型成本。
+# - 抽出的词过四道校验：禁词表、数字/链接/@、聊天行为词、**原文证据**（反幻觉）。
+# - 抽签权重：manual(人工策展) 5 > preset 4 > t1 3；冷却机制与手工词元共用。
+
+PERSONA_SRC_W = {"manual": 5, "preset": 4, "t1": 3}
+PERSONA_CAP = 12                                   # 每源每类词数上限
+
+# 自动词元的格式硬闸：QQ 号/链接/@ 提及一律不进日程
+_AUTO_WORD_BAD = re.compile(r"\d{5,}|https?://|www\.|\.com|\.git|@")
+# 聊天行为词：是对话动作不是生活动作，且部分隐含职场语义（摸鱼≈上班）
+_AUTO_WORD_BLOCK = ("摸鱼", "划水", "插科打诨", "贫嘴", "抬杠", "复读", "刷屏",
+                     "水群", "潜水", "玩梗", "整活", "发疯文学")
+
+_EXTRACT_SYSTEM = "你在给一个角色的生活日程抽词元。只输出 JSON，不要解释，不要围栏。"
+
+_PRESET_EXTRACT_PROMPT = (
+    "从下面这段角色的性格与习惯描述里，抽出能安排进**日常日程**的词元。\n"
+    "只抽四类：她感兴趣的物件 props、常做的动作 verbs、"
+    "生活里会发生的小事 events、常有的体感 feels。\n"
+    "要求：\n"
+    "- 每词 ≤10 字，必须是「能写进一天日程」的具体词；\n"
+    "- 不要抽象性格词（温柔/嘴硬/傲娇）；\n"
+    "- 不要对话与聊天行为词（插科打诨/贫嘴/抬杠/刷屏/@人）；\n"
+    "- 不要隐含职场语义的词（摸鱼/划水/下班）；\n"
+    "- 不要编造原文没有的词。\n"
+    '输出：{"props":[...],"verbs":[...],"events":[...],"feels":[...]} '
+    "每类最多 10 个，没有就空数组。\n\n【原文】\n{text}"
+)
+
+_T1_EXTRACT_PROMPT = (
+    "从身份记忆里抽出她**日常会用到**的两类词：常在的地点 places、珍视或常用的物件 props。\n"
+    "要求：每词 ≤10 字；地点要具体（宿舍/食堂/栈道），不要大而空的词（「学校」「地方」）；"
+    "物件要她真的会碰的；不要编造原文没有的词。\n"
+    '输出：{"places":[...],"props":[...]} 每类最多 10 个。\n\n【原文】\n{text}'
+)
+
+
+def _life_json_path():
+    try:
+        from pathlib import Path  # noqa: F401  （仅类型提示）
+
+        from . import memory as _mem
+
+        getter = getattr(_mem, "_bg_dir", None)
+        return getter() / "life.json" if callable(getter) else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _read_life_json() -> Dict[str, Any]:
+    path = _life_json_path()
+    if path is None:
+        return {}
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        return loaded if isinstance(loaded, dict) else {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _write_life_json(data: Dict[str, Any]) -> bool:
+    path = _life_json_path()
+    if path is None:
+        return False
+    try:
+        if path.exists():
+            path.with_suffix(".json.bak_before_extract").write_bytes(path.read_bytes())
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(path)
+        return True
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"[life] 写 life.json 失败: {exc!r}")
+        return False
+
+
+def load_persona_words() -> Dict[str, List[Tuple[str, str]]]:
+    """读 persona_pack.words → {类: [(词, 来源)]}；旧格式（纯字符串）按 preset 兼容。"""
+    data = _read_life_json()
+    pack = data.get("persona_pack") if isinstance(data.get("persona_pack"), dict) else {}
+    words = pack.get("words") if isinstance(pack, dict) else {}
+    out: Dict[str, List[Tuple[str, str]]] = {}
+    if not isinstance(words, dict):
+        return out
+    for cat, rows in words.items():
+        if cat not in ("places", "props", "verbs", "feels", "events") or not isinstance(rows, list):
+            continue
+        items: List[Tuple[str, str]] = []
+        for r in rows:
+            if isinstance(r, dict):
+                w, src = _squeeze(r.get("w"), 24), str(r.get("src") or "preset")
+            elif isinstance(r, str):
+                w, src = _squeeze(r, 24), "preset"
+            else:
+                continue
+            if w and src in ("preset", "t1"):
+                items.append((w, src))
+        out[cat] = items
+    return out
+
+
+def _tier1_text(cap: int = 8000) -> str:
+    """tier1 身份记忆全文（给抽词用）。与 plugin 的身份段同源，但保留完整条目。"""
+    try:
+        from . import memory as _mem
+
+        base = getattr(_mem, "_bg_dir", None)() / "tier1"
+    except Exception:  # noqa: BLE001
+        return ""
+    out: List[str] = []
+    try:
+        for path in sorted(base.glob("*.json")):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except Exception:  # noqa: BLE001
+                continue
+            for e in (data.get("entries") or []) if isinstance(data, dict) else []:
+                if not isinstance(e, dict):
+                    continue
+                text = _squeeze(str(e.get("title") or "") + " " + str(e.get("content") or ""), 200)
+                if text:
+                    out.append(text)
+    except Exception:  # noqa: BLE001
+        return ""
+    return "；".join(out)[:cap]
+
+
+def _evidence_ok(word: str, text: str) -> bool:
+    """反幻觉闸：词必须能在原文找到依据。
+
+    短词（≤4 字）逐字命中才算；长词按 2-gram 覆盖率 ≥60% 放行 ——
+    模型常把「夜深了自然互道晚安」缩写成「夜深道晚安」，逐字会误杀，覆盖率能接住。
+    """
+    w, body = str(word or ""), str(text or "")
+    if not w:
+        return False
+    if w in body:
+        return True
+    if len(w) <= 4:
+        return False
+    grams = [w[i:i + 2] for i in range(len(w) - 1)]
+    hit = sum(1 for g in grams if g in body)
+    return hit >= int(len(grams) * 0.6 + 0.999)
+
+
+def _draw_pools() -> Dict[str, List[Tuple[str, str]]]:
+    """合并抽签池：手工词元（manual·w5）+ 人设/t1 自动词元；**去重按类**，manual 优先。"""
+    pack = load_world_pack()
+    persona = load_persona_words()
+    pools: Dict[str, List[Tuple[str, str]]] = {}
+    for cat, manual in (("places", pack.places), ("props", pack.props),
+                        ("verbs", pack.verbs), ("feels", pack.feels),
+                        ("events", pack.events)):
+        items = [(str(w), "manual") for w in manual if str(w or "").strip()]
+        seen = {w for w, _ in items}
+        for w, src in persona.get(cat) or []:
+            if w and w not in seen:
+                items.append((w, src))
+                seen.add(w)
+        pools[cat] = items
+    return pools
+
+
+def _wpick(rng: random.Random, items: List[Tuple[str, str]], k: int) -> List[Tuple[str, str]]:
+    """不放回加权抽签：按来源权重（manual 5 / preset 4 / t1 3）。"""
+    pool = [x for x in items if x[0]]
+    picked: List[Tuple[str, str]] = []
+    for _ in range(min(max(0, k), len(pool))):
+        ws = [PERSONA_SRC_W.get(s, 1) for _, s in pool]
+        idx = rng.choices(range(len(pool)), weights=ws, k=1)[0]
+        picked.append(pool.pop(idx))
+    return picked
+
+
 # ---------------- 旧整句池（保留兼容：没有 world 段的旧 life.json 仍能用） ----------------
 
 @dataclass(frozen=True)
@@ -1121,12 +1301,14 @@ class Engine:
     """把「读状态 → 生成 → 落盘 → 渲染」串起来；外部依赖全部注入。"""
 
     def __init__(self, *, store_read: Callable, store_write: Callable, config: Any,
-                 ask_model: Optional[Callable] = None, persona_text: Optional[Callable] = None):
+                 ask_model: Optional[Callable] = None, persona_text: Optional[Callable] = None,
+                 preset_traits: Optional[Callable] = None):
         self._read = store_read          # async (key) -> Any
         self._write = store_write        # async (key, value) -> None
         self._config = config
         self._ask = ask_model            # async (prompt, system, task) -> Optional[str]
         self._persona = persona_text     # async () -> str
+        self._preset_traits = preset_traits   # async () -> str（人设性格/习惯小节）
         self._lock = asyncio.Lock()
 
     # ---- 配置 ----
@@ -1171,14 +1353,129 @@ class Engine:
         except Exception as exc:  # noqa: BLE001
             logger.warning(f"[life] 写抽签历史失败: {exc!r}")
 
+    # ---- 人设词元包（preset + tier1 自动抽词，hash 缓存） ----
+
+    async def _extract_words(self, src: str, prompt: str) -> Dict[str, List[str]]:
+        """一次抽词调用：让模型从原文里抠 JSON 词表。"""
+        if self._ask is None:
+            return {}
+        try:
+            raw = await self._ask_model(prompt, system=_EXTRACT_SYSTEM,
+                                        task=f"persona_pack:{src}", max_tokens=2000)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"[life] 抽词调用失败（{src}，沿用旧缓存）: {exc!r}")
+            return {}
+        payload = _loose_json(raw or "")
+        out: Dict[str, List[str]] = {}
+        if not isinstance(payload, dict):
+            return out
+        for cat in ("places", "props", "verbs", "feels", "events"):
+            rows = payload.get(cat)
+            if isinstance(rows, list):
+                out[cat] = [str(x) for x in rows if str(x or "").strip()]
+        return out
+
+    async def ensure_persona_pack(self, *, force: bool = False) -> Dict[str, Any]:
+        """人设/tier1 抽词 → 缓存进 life.json 的 persona_pack（按源 md5 失效）。
+
+        - 源没变 → 直接用缓存，零模型成本；
+        - 源变了（人设被编辑 / tier1 被改）→ 只重抽该源；
+        - 抽出的词过四道校验：禁词表、数字/链接/@、聊天行为词、原文证据（反幻觉）；
+        - 任何失败都只降级为「沿用旧缓存」，绝不影响日程生成本身。
+        """
+        if not bool(self._cfg("LIFE_PERSONA_PACK_ENABLED", True)):
+            return {"ok": False, "reason": "disabled"}
+        data = _read_life_json()
+        raw_pack = data.get("persona_pack") if isinstance(data.get("persona_pack"), dict) else {}
+        meta = raw_pack.get("meta") if isinstance(raw_pack.get("meta"), dict) else {}
+        words = raw_pack.get("words") if isinstance(raw_pack.get("words"), dict) else {}
+        words = {k: list(v) for k, v in words.items() if isinstance(v, list)}
+        forbidden = set(load_world_pack().forbidden)
+        changed: List[str] = []
+        dropped: List[str] = []
+
+        def _validate(src: str, source_text: str, rows: List[str]) -> List[str]:
+            kept: List[str] = []
+            for w in rows:
+                w = _squeeze(w, 14)
+                if len(w) < 2:
+                    continue
+                if _AUTO_WORD_BAD.search(w) or any(b in w for b in _AUTO_WORD_BLOCK):
+                    dropped.append(f"{src}:{w}（格式/聊天行为）")
+                    continue
+                if any(f in w for f in forbidden):
+                    dropped.append(f"{src}:{w}（禁词）")
+                    continue
+                if not _evidence_ok(w, source_text):
+                    dropped.append(f"{src}:{w}（原文无依据）")
+                    continue
+                if w not in kept:
+                    kept.append(w)
+                if len(kept) >= PERSONA_CAP:
+                    break
+            return kept
+
+        def _replace_src(cat: str, src: str, rows: List[str]) -> None:
+            """同源整段替换：源变了，旧词全下、新词上（跨源撞词由 _draw_pools 以 manual 优先解决）。"""
+            words.setdefault(cat, [])
+            words[cat] = [r for r in words[cat]
+                          if not (isinstance(r, dict) and r.get("src") == src)]
+            words[cat].extend({"w": w, "src": src} for w in rows)
+
+        # ① 人设小节（性格 / 兴趣 / 习惯）
+        ptext = ""
+        if self._preset_traits is not None:
+            try:
+                ptext = (await self._preset_traits() or "")
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(f"[life] 读人设小节失败（跳过该源）: {exc!r}")
+        phash = hashlib.md5(ptext.encode("utf-8")).hexdigest() if ptext else ""
+        if ptext and (force or (meta.get("preset") or {}).get("hash") != phash):
+            got = await self._extract_words("preset", _PRESET_EXTRACT_PROMPT.replace("{text}", ptext))
+            for cat in ("props", "verbs", "events", "feels"):
+                _replace_src(cat, "preset", _validate("preset", ptext, got.get(cat) or []))
+            meta["preset"] = {"hash": phash, "at": int(time.time())}
+            changed.append("preset")
+
+        # ② tier1 身份记忆
+        t1 = _tier1_text()
+        thash = hashlib.md5(t1.encode("utf-8")).hexdigest() if t1 else ""
+        if t1 and (force or (meta.get("t1") or {}).get("hash") != thash):
+            got = await self._extract_words("t1", _T1_EXTRACT_PROMPT.replace("{text}", t1))
+            for cat in ("places", "props"):
+                _replace_src(cat, "t1", _validate("t1", t1, got.get(cat) or []))
+            meta["t1"] = {"hash": thash, "at": int(time.time())}
+            changed.append("t1")
+
+        # ③ 类内去重 + 写盘（只在源变了或强制时）
+        for cat, rows in list(words.items()):
+            seen = set()
+            uniq = []
+            for r in rows:
+                w = r.get("w") if isinstance(r, dict) else None
+                if not w or w in seen:
+                    continue
+                seen.add(w)
+                uniq.append(r)
+            words[cat] = uniq
+        if changed or force:
+            data["persona_pack"] = {"meta": meta, "words": words}
+            ok = _write_life_json(data)
+            logger.info(f"[life] 人设词元已更新（{','.join(changed) or '无变化'}）"
+                        f" 写盘={'OK' if ok else '失败'}")
+            if dropped:
+                logger.info(f"[life] 自动词元被滤 {len(dropped)} 个：{'；'.join(dropped[:8])}")
+        return {"ok": True, "changed": changed, "dropped": dropped[:12], "meta": meta}
+
     # ---- 抽签 ----
     def roll_card(self, date_key: str, hist: Dict[str, List[str]]) -> Tuple[DaySeed, Dict[str, List[str]]]:
         """抽今天的词元（保留旧名字，避免上层大改）。
 
-        抽的是**词**不是句子：地点/手边物/会做的事/会发生的事/体感词，
-        组合交给模型。冷却只压"地点"和"事件"，动作词允许重复（人本来就重复做同样的事）。
+        池子 = 手工词元包（人工策展，权重最高）+ 人设/tier1 自动词元
+        （见 ensure_persona_pack）。冷却只压"地点"和"事件"，
+        动作词允许重复（人本来就重复做同样的事）。
         """
-        pack = load_world_pack()
+        pools = _draw_pools()
         rng = _rng("seed", date_key)
 
         def _cool(window: int, size: int) -> int:
@@ -1189,21 +1486,23 @@ class Engine:
             """
             return max(0, min(window, size - 2))
 
-        cooled_places = set((hist.get("places") or [])[-_cool(SCENE_COOLDOWN, len(pack.places)):])
-        place_pool = [p for p in pack.places if p not in cooled_places] or list(pack.places)
-        place = rng.choice(place_pool) if place_pool else ""
+        place_items = pools.get("places") or []
+        cooled = set((hist.get("places") or [])[-_cool(SCENE_COOLDOWN, len(place_items)):])
+        place = (_wpick(rng, [x for x in place_items if x[0] not in cooled] or place_items, 1)
+                 or [("", "manual")])[0][0]
 
-        cooled_events = set((hist.get("events") or [])[-_cool(INTERLUDE_COOLDOWN, len(pack.events)):])
-        event_pool = [e for e in pack.events if e not in cooled_events] or list(pack.events)
-        rng.shuffle(event_pool)
-        events = event_pool[:INTERLUDE_PER_DAY]
+        event_items = pools.get("events") or []
+        cooled_e = set((hist.get("events") or [])[-_cool(INTERLUDE_COOLDOWN, len(event_items)):])
+        events = [w for w, _ in _wpick(rng, [x for x in event_items if x[0] not in cooled_e]
+                                       or event_items, INTERLUDE_PER_DAY)]
 
-        cooled_props = set((hist.get("props") or [])[-_cool(4, len(pack.props)):])
-        prop_pool = [p for p in pack.props if p not in cooled_props] or list(pack.props)
-        prop = rng.choice(prop_pool) if prop_pool else ""
+        prop_items = pools.get("props") or []
+        cooled_p = set((hist.get("props") or [])[-_cool(4, len(prop_items)):])
+        prop = (_wpick(rng, [x for x in prop_items if x[0] not in cooled_p] or prop_items, 1)
+                or [("", "manual")])[0][0]
 
-        verbs = rng.sample(list(pack.verbs), k=min(2, len(pack.verbs))) if pack.verbs else []
-        feels = rng.sample(list(pack.feels), k=min(2, len(pack.feels))) if pack.feels else []
+        verbs = [w for w, _ in _wpick(rng, pools.get("verbs") or [], 2)]
+        feels = [w for w, _ in _wpick(rng, pools.get("feels") or [], 2)]
 
         seed = DaySeed(date_key, place, prop, verbs, events, feels)
         new_hist = {
@@ -1315,6 +1614,11 @@ class Engine:
         today = _today()
         # 抽签锚在**这批的第一天**：补将来日期时用那天的种子，而不是永远用今天的。
         anchor = dates[0]
+        # 人设词元包按源 hash 惰性刷新：源没变零成本，变了重抽一次
+        try:
+            await self.ensure_persona_pack()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"[life] 人设词元刷新失败（沿用旧缓存）: {exc!r}")
         if not (state.seed and state.seed.date == anchor):
             seed, hist = self.roll_card(anchor, await self.load_history())
             await self.save_history(hist)

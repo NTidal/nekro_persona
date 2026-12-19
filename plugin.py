@@ -916,6 +916,13 @@ class FavorabilityConfig(ConfigBase):
         "日志会记选中了哪份）。多账号实例各账号人设不同时可在这里指定名字。",
         en_title="Preset Name for Life", en_desc="Which preset to read traits from; empty = auto pick",
     )
+    LIFE_PERSONA_PACK_ENABLED: bool = _fav_field(
+        True, "人设词元自动抽取",
+        "把人设小节与 tier1 身份记忆抽成词元缓存进 life.json（persona_pack 段），"
+        "并入每日抽签（权重 人工5/人设4/身份3，与人工词元共用冷却）。"
+        "按源内容 hash 失效：人设或 tier1 改了才重抽，平时零模型成本。",
+        en_title="Persona Word Pack", en_desc="Auto-extract persona/tier1 words into the draw pool",
+    )
     STYLE_ENABLED: bool = _fav_field(
         True, "注入输出规范",
         "是否注入「她怎么说话」这一段（格式约束，不影响剧情设定）。",
@@ -1626,6 +1633,7 @@ try:
         config=config,
         ask_model=_life_ask,
         persona_text=_life_persona_text,
+        preset_traits=_life_preset_traits,
     ))
 except Exception as _life_exc:  # noqa: BLE001
     plugin.logger.warning(f"[persona] 生活时间轴装配失败（功能不可用，其余不受影响）: {_life_exc}")

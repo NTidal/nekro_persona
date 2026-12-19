@@ -3796,6 +3796,8 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
             # 禁词整份可编辑（演城市上班族时要能整体换掉）；页面不提供默认组填入
             "forbidden": list(pack.forbidden),
             "path": path,
+            # 人设词元（自动抽取，只读展示；重抽走 op=reextract）
+            "persona_pack": _life._read_life_json().get("persona_pack") or {},
         }
 
     @router.post("/api/life_pack", summary="保存词元包（写 backgrounds/life.json，自动备份）")
@@ -3804,6 +3806,28 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
         body = await _json_body(request)
         from . import life as _life
         from . import memory as _mem
+
+        # 人设词元重抽：强制重跑抽取（源 hash 不变也重抽）
+        if str(body.get("op") or "") == "reextract":
+            eng = _life.engine()
+            if eng is None or not eng.on:
+                raise HTTPException(status_code=400, detail="生活时间轴未启用（LIFE_ENABLED）")
+            info = await eng.ensure_persona_pack(force=True)
+            pack = _life.load_world_pack()
+            return {
+                "ok": True,
+                "reextract": info,
+                "pack": {
+                    "setting": pack.setting,
+                    "places": list(pack.places),
+                    "props": list(pack.props),
+                    "verbs": list(pack.verbs),
+                    "feels": list(pack.feels),
+                    "events": list(pack.events),
+                    "forbidden": list(pack.forbidden),
+                },
+                "persona_pack": _life._read_life_json().get("persona_pack") or {},
+            }
 
         def _words(key: str) -> list:
             raw = body.get(key)

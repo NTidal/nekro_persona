@@ -2059,6 +2059,10 @@ input[type="range"] { background-color: color-mix(in srgb, var(--surface-3) 82%,
 }
 /* transfer 窄屏：file input 不可压缩（flex:0 0 auto + ~200px 固有宽），
    420px 下会把 .list-item 撑出 62px；让条目换行、文件行独占整行。 */
+.lp-persona { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.lp-persona-head { font-size: 11.5px; color: var(--muted); margin-bottom: 8px; }
+.lp-persona-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.lp-persona-label { font-size: 12px; font-weight: 600; min-width: 44px; color: var(--text-soft); }
 .transfer-zone .list-item { flex-wrap: wrap; }
 .transfer-zone .list-item > .file-row { flex: 0 0 100%; }
 .transfer-zone .file-row input[type="file"] { max-width: 100%; }
@@ -2581,6 +2585,7 @@ body.is-scrolling .dialog-foot {
             <div class="card-subtitle" id="lifePackHint">每天从这里抽词，句子交给模型；改动直接写 backgrounds/life.json</div>
           </div>
           <div class="head-actions">
+            <button class="btn sm" type="button" id="lifePersonaRedraw">从人设重抽</button>
             <button class="btn sm" type="button" id="lifePackReload">重载</button>
             <button class="btn sm primary" type="button" id="lifePackSave">保存</button>
           </div>
@@ -4114,10 +4119,36 @@ function renderLifePack(pack) {
         </span>
         <textarea data-life-field="forbidden" spellcheck="false">${esc((pack.forbidden || []).join('\n'))}</textarea>
       </div>
-    </div>`;
+    </div>
+    <div class="lp-persona" id="lifePackPersona"><div class="empty-inline">加载中…</div></div>`;
   $('#lifePackHint').textContent = pack.path
     ? `每天从这里抽词，句子交给模型 · ${pack.path}`
     : '每天从这里抽词，句子交给模型';
+  renderLifePersona(pack.persona_pack || {});
+}
+
+/* 人设词元（自动抽取，只读）：展示 + 来源徽标 + 重抽按钮 */
+function renderLifePersona(pp) {
+  const box = $('#lifePackPersona');
+  if (!box) return;
+  const words = pp.words || {};
+  const meta = pp.meta || {};
+  const srcName = { preset: '人设', t1: '身份' };
+  const rows = LIFE_PACK_FIELDS.map(([key, label]) => {
+    const items = words[key] || [];
+    if (!items.length) return '';
+    return `<div class="lp-persona-row"><span class="lp-persona-label">${esc(label)}</span>${
+      items.map((it) => `<span class="badge ${it.src === 't1' ? 'warn' : ''}">${
+        esc(typeof it === 'string' ? it : it.w)}·${esc(srcName[it.src] || it.src || '人设')}</span>`).join('')
+    }</div>`;
+  }).join('');
+  const stamp = [];
+  if (meta.preset && meta.preset.at) stamp.push(`人设 ${new Date(meta.preset.at * 1000).toLocaleString()}`);
+  if (meta.t1 && meta.t1.at) stamp.push(`身份 ${new Date(meta.t1.at * 1000).toLocaleString()}`);
+  box.innerHTML = rows
+    ? `<div class="lp-persona-head">自动从人设与身份记忆抽词并入每日抽签（权重 人工5·人设4·身份3，与手工词元共用冷却）${
+        stamp.length ? ` · 更新：${stamp.join(' / ')}` : ''}</div>${rows}`
+    : '<div class="empty-inline">还没有自动抽取的人设词元。点「从人设重抽」，或等下一次日程生成时自动抽取。</div>';
 }
 
 async function saveLifePack() {
@@ -4471,6 +4502,25 @@ $('#lifeDays').addEventListener('keydown', (e) => {
 });
 $('#lifeRebuildBtn').addEventListener('click', rebuildLife);
 $('#lifePackSave').addEventListener('click', saveLifePack);
+
+async function redrawLifePersona() {
+  const btn = $('#lifePersonaRedraw');
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = '抽取中…';
+  try {
+    const res = await postAction('life_pack', { op: 'reextract' });
+    if (!res) return;                                   // 401：已弹密钥框并登记重放
+    toast('人设词元已重抽（下次生成生效）', 'success', 2400);
+    loadLifePack();
+  } catch (e) {
+    _actionError(e, '人设词元重抽');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+$('#lifePersonaRedraw').addEventListener('click', redrawLifePersona);
 $('#lifePackReload').addEventListener('click', async () => {
   toast('已从 life.json 重载', 'info', 1600);
   await loadLifePack();
