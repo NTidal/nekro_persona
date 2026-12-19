@@ -971,6 +971,60 @@ class FavorabilityConfig(ConfigBase):
         en_title="Inject Life State",
         en_desc="Inject the life block into prompts; off means generate only",
     )
+    LIFE_TEMP_EVAL_ENABLED: bool = _fav_field(
+        True, "启用临时邀约评估",
+        "临时事件写入前，先按当前日程、本频道约定/临时事件、安静时段、提前量和状态评估；"
+        "不符合时返回婉拒/改约，不写事件也不覆写日程。",
+        en_title="Evaluate Temporary Invitations",
+        en_desc="Evaluate before saving a temporary invitation; decline/counter without writing",
+    )
+    LIFE_TEMP_MIN_LEAD_MINUTES: int = _fav_field(
+        30, "临时邀约最少提前分钟数",
+        "离开始不足这么多分钟视为太突然，婉拒；0 = 不限制。",
+        en_title="Min Lead Minutes",
+        en_desc="Minimum notice in minutes; 0 disables",
+        ge=0, le=1440,
+    )
+    LIFE_TEMP_DAILY_LIMIT: int = _fav_field(
+        2, "每天最多接受的突发邀约数",
+        "同一天已接受的临时事件（不含笔记/约定自动排期）达到上限后，新的突发邀约婉拒；0 = 不限。",
+        en_title="Daily Temp Event Limit",
+        en_desc="Max accepted sudden events per day; 0 unlimited",
+        ge=0, le=20,
+    )
+    LIFE_TEMP_QUIET_START: str = _fav_field(
+        "23:00", "安静时段开始",
+        "这个时间之后到次日安静时段结束前，不接突发邀约（HH:MM）。",
+        en_title="Quiet Hours Start",
+        en_desc="HH:MM; events overlapping quiet hours are declined/countered",
+    )
+    LIFE_TEMP_QUIET_END: str = _fav_field(
+        "07:00", "安静时段结束",
+        "安静时段结束时间（HH:MM，可跨午夜）。",
+        en_title="Quiet Hours End",
+        en_desc="HH:MM",
+    )
+    LIFE_TEMP_ENERGY_MIN: int = _fav_field(
+        25, "婉拒突发邀约的体力下限",
+        "当前体力低于这个值，倾向婉拒临时邀约；0 = 不按体力判断。",
+        en_title="Temp Invite Energy Min",
+        en_desc="Below this energy, soft-decline; 0 disables",
+        ge=0, le=100,
+    )
+    LIFE_TEMP_MOOD_MIN: int = _fav_field(
+        -25, "婉拒突发邀约的心情下限",
+        "当前时段的日程 mood 低于这个值，倾向婉拒临时邀约；-100 = 不按心情判断。",
+        en_title="Temp Invite Mood Min",
+        en_desc="Below this mood, soft-decline; -100 disables",
+        ge=-100, le=100,
+    )
+    LIFE_TEMP_FAVOR_MIN: int = _fav_field(
+        0, "婉拒突发邀约的好感度下限",
+        "与对方的好感度分数低于这个值，倾向婉拒临时邀约；0 = 不按好感判断。",
+        en_title="Temp Invite Favor Min",
+        en_desc="Below this favor, soft-decline; 0 disables",
+        ge=0, le=100,
+    )
 
 
 # 模块级单例：配置实例与插件存储句柄
@@ -1427,6 +1481,7 @@ from . import life as persona_life
 from . import life_fixed as persona_life_fixed
 from . import life_temp as persona_life_temp
 from . import life_bind as persona_life_bind
+from . import life_eval as persona_life_eval
 from . import commitments as persona_commitments
 from . import longmem as persona_longmem  # noqa: E402  # 生活时间轴（日程/手感/梦）
 
@@ -1698,6 +1753,107 @@ async def _life_sync_channel(chat_key: str) -> dict:
     except Exception as exc:  # noqa: BLE001
         plugin.logger.warning(f"[persona] 临时日程同步失败（忽略）: {exc}")
         return {"changed": False}
+
+
+def _life_temp_eval_text(info: dict) -> str:
+    """把评估结果转成给模型看的短句。"""
+    decision = str((info or {}).get("decision") or "accept")
+    label = {"accept": "可接受", "counter": "改约", "decline": "婉拒"}.get(decision, "婉拒")
+    reasons = [str(x).strip() for x in ((info or {}).get("reasons") or []) if str(x).strip()]
+    if decision == "accept":
+        if info.get("forced") and info.get("soft_reasons"):
+            extra = "；".join(str(x) for x in info["soft_reasons"][:2])
+            return f"【可接受】她本来有点勉强（{extra}），但对方坚持，还是应下了。"
+        return "【可接受】这个时间可以排。"
+    msg = f"【{label}】" + ("；".join(reasons) if reasons else "这个时间不太合适")
+    if info.get("hard"):
+        msg += "（硬冲突，不能强制）"
+    else:
+        msg += "（软性判断；对方坚持可用 force=true）"
+    return msg
+
+
+async def _life_temp_evaluate(_ctx: schemas.AgentCtx, item: dict, *,
+                               force: bool = False) -> dict:
+    """按当前频道/日程/状态评估一条临时邀约。"""
+    try:
+        data_dir = plugin.get_plugin_data_dir()
+        eng = persona_life.engine()
+        state = await eng.load() if eng is not None else persona_life.DayState()
+        day_s = str(item.get("date") or "")
+        from datetime import date as _date, datetime as _datetime
+        try:
+            day_obj = _date.fromisoformat(day_s)
+        except Exception:  # noqa: BLE001
+            day_obj = _datetime.now().date()
+
+        segments = []
+        try:
+            fx = persona_life_fixed.load(data_dir)
+            fx_blocks = persona_life_fixed.blocks_for(fx, day_obj)
+        except Exception:  # noqa: BLE001
+            fx_blocks = []
+        if fx_blocks:
+            for b in fx_blocks:
+                segments.append((int(b.get("start_min") or 0),
+                                 int(b.get("end_min") or 0),
+                                 str(b.get("doing") or b.get("label") or "")))
+        else:
+            plan = None
+            raw = persona_life_temp.get_override_plan(data_dir, _ctx.chat_key, day_s)
+            if isinstance(raw, dict):
+                try:
+                    plan = persona_life.DayPlan.from_json(raw)
+                except Exception:  # noqa: BLE001
+                    plan = None
+            if plan is None:
+                plan = (state.plans or {}).get(day_s)
+            if plan is not None:
+                segments = [(int(s.start), int(s.end), str(s.doing or ""))
+                            for s in (plan.segments or [])]
+
+        d = persona_life_temp.load(data_dir, _ctx.chat_key)
+        existing = d.get("items") or []
+        favor_score = 0
+        try:
+            archive = await _open_archive(_ctx.chat_key)
+            uid = (str(getattr(_ctx, "from_platform_userid", "") or "")
+                   or str(getattr(archive, "last_active_user_id", "") or "")).strip()
+            prof = archive.profiles.get(uid) if uid else None
+            if prof is not None:
+                favor_score = int(getattr(prof, "score", 0) or 0)
+        except Exception:  # noqa: BLE001
+            favor_score = 0
+        energy = 72
+        try:
+            if state.vitals is not None:
+                energy = int(getattr(state.vitals, "energy", 72) or 0)
+        except Exception:  # noqa: BLE001
+            pass
+        mood = 0
+        try:
+            mood = int(persona_life.seed_mood(state))
+        except Exception:  # noqa: BLE001
+            mood = 0
+        settings = {
+            "eval_enabled": bool(getattr(config, "LIFE_TEMP_EVAL_ENABLED", True)),
+            "min_lead_minutes": int(getattr(config, "LIFE_TEMP_MIN_LEAD_MINUTES", 30) or 0),
+            "daily_limit": int(getattr(config, "LIFE_TEMP_DAILY_LIMIT", 2) or 0),
+            "quiet_start": str(getattr(config, "LIFE_TEMP_QUIET_START", "23:00") or ""),
+            "quiet_end": str(getattr(config, "LIFE_TEMP_QUIET_END", "07:00") or ""),
+            "energy_min": int(getattr(config, "LIFE_TEMP_ENERGY_MIN", 25) or 0),
+            "mood_min": int(getattr(config, "LIFE_TEMP_MOOD_MIN", -25)
+                           if getattr(config, "LIFE_TEMP_MOOD_MIN", -25) is not None else -25),
+            "favor_min": int(getattr(config, "LIFE_TEMP_FAVOR_MIN", 0) or 0),
+        }
+        return persona_life_eval.evaluate_event(
+            item, now=_datetime.now(), segments=segments, existing=existing,
+            favor_score=favor_score, energy=energy, mood=mood,
+            settings=settings, force=bool(force))
+    except Exception as exc:  # noqa: BLE001
+        plugin.logger.warning(f"[persona] 临时事件评估失败（按可接受处理）: {exc}")
+        return {"decision": "accept", "hard": False, "code": "eval_error",
+                "reasons": [], "soft_reasons": [], "forced": False}
 
 
 try:
@@ -5916,10 +6072,14 @@ async def manage_commitments(
         "临时事件不会写进全局日程，其它会话看不到。\n"
         "action 取值：\n"
         "- add：新增（doing 必填；date YYYY-MM-DD 可空=今天；start/end HH:MM；"
-        "place/note/label/kind 可空；kind 可填 meal / entertainment / other 强制分类）\n"
+        "place/note/label/kind 可空；kind 可填 meal / entertainment / other 强制分类）；"
+        "写入前自动评估，婉拒/改约时不落盘\n"
+        "- check：只评估不写入（参数同 add；返回可接受/改约/婉拒）\n"
         "- list：查看本会话全部临时事件\n"
         "- cancel：删除（id；可先 action=list 取 id）\n"
-        "只有对方明确约了具体时间/安排且你答应了，才用 add；不要凭猜测新增。"
+        "对方提出突发邀约时先 check 或直接 add；工具返回【婉拒】/【改约】就按理由回应，"
+        "不要擅自改时间再 add；对方明确坚持后，可在确认后带 force=true 重新 add"
+        "（只越过软性判断，硬冲突仍会被拦）。"
     ),
 )
 async def manage_life_temp(
@@ -5934,11 +6094,12 @@ async def manage_life_temp(
     note: str = "",
     label: str = "",
     kind: str = "",
+    force: bool = False,
 ) -> str:
-    """管理本会话的日程临时事件（add / list / cancel）。
+    """管理本会话的日程临时事件（check / add / list / cancel）。
 
     Args:
-        action (str): add / list / cancel
+        action (str): check / add / list / cancel
         id (str): cancel 时的临时事件 id（可先 list）
         date (str): YYYY-MM-DD；空则今天
         start (str): 开始时间 HH:MM
@@ -5948,6 +6109,7 @@ async def manage_life_temp(
         note (str): 备注（可空）
         label (str): 名称（可空）
         kind (str): 可选，meal / entertainment / other（强制分类；不填自动识别）
+        force (bool): 仅用于对方坚持时越过软性拒绝；硬冲突仍会被拦
 
     Returns:
         str: 操作结果说明。
@@ -5955,6 +6117,10 @@ async def manage_life_temp(
     if not persona_life.is_on():
         return "生活时间轴未启用（LIFE_ENABLED），临时事件不会注入。"
     data_dir = plugin.get_plugin_data_dir()
+    try:
+        await _life_sync_channel(_ctx.chat_key)
+    except Exception:  # noqa: BLE001
+        pass
     d = persona_life_temp.load(data_dir, _ctx.chat_key)
     act = str(action or "").strip().lower()
     if act == "list":
@@ -5991,7 +6157,7 @@ async def manage_life_temp(
             if day:
                 persona_life_temp.clear_override_plan(data_dir, _ctx.chat_key, day)
         return f"已删除临时事件 {fid}。"
-    if act in ("add", "save", "new"):
+    if act in ("check", "add", "save", "new"):
         item, err = persona_life_temp.validate_item({
             "label": label, "date": date, "start": start, "end": end,
             "doing": doing, "place": place, "note": note, "enabled": True,
@@ -5999,12 +6165,20 @@ async def manage_life_temp(
         })
         if err:
             return f"临时事件校验失败：{err}"
+        ev = await _life_temp_evaluate(_ctx, item, force=bool(force))
+        if act == "check":
+            return _life_temp_eval_text(ev) + "（仅评估，未写入）"
+        if str(ev.get("decision") or "accept") != "accept":
+            return _life_temp_eval_text(ev)
         d.setdefault("items", []).append(item)
         if not persona_life_temp.save(data_dir, _ctx.chat_key, d):
             return "临时事件保存失败。"
         tail = f"，在{item['place']}" if item.get("place") else ""
         msg = (f"已记下临时事件 {item['id']}：{item['date']} "
                f"{item['start']}-{item['end']} {item['doing']}{tail}（仅本会话）")
+        if ev.get("forced") and ev.get("soft_reasons"):
+            extra = "；".join(str(x) for x in ev["soft_reasons"][:2])
+            msg += f"；她本来有点勉强（{extra}），但对方坚持，还是应下了"
         try:
             rew = await _life_temp_rewrite(_ctx.chat_key, item)
             if rew.get("ok"):
@@ -6014,7 +6188,7 @@ async def manage_life_temp(
         except Exception as _rw_exc:  # noqa: BLE001
             plugin.logger.warning(f"[persona] 临时事件改写失败（忽略）: {_rw_exc}")
         return msg
-    return "未知 action，请用 add / list / cancel。"
+    return "未知 action，请用 add / check / list / cancel。"
 
 
 @plugin.mount_sandbox_method(
