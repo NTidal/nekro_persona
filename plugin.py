@@ -904,6 +904,18 @@ class FavorabilityConfig(ConfigBase):
         "追加给生成器的风格约束，例如「不安排上班场景」。留空则不加。",
         en_title="Plan Style Hint", en_desc="Extra style constraint for plan generation",
     )
+    LIFE_PRESET_TRAITS_ENABLED: bool = _fav_field(
+        True, "日程从人设取性格与习惯",
+        "生成日程/梦境时，除身份记忆外，再从当前人设预设里提取性格、兴趣、作息、美食等"
+        "「她怎么过日子」的小节辅助生成；对话范例、身份防线这类聊天专用小节自动跳过。",
+        en_title="Preset Traits for Life", en_desc="Extract personality/habit sections from the preset for plan generation",
+    )
+    LIFE_PRESET_NAME: str = _fav_field(
+        "", "人设预设名（可空）",
+        "日程取哪份人设：留空自动判断（实例只有一份就用它；多份取内容最长的一份，"
+        "日志会记选中了哪份）。多账号实例各账号人设不同时可在这里指定名字。",
+        en_title="Preset Name for Life", en_desc="Which preset to read traits from; empty = auto pick",
+    )
     STYLE_ENABLED: bool = _fav_field(
         True, "注入输出规范",
         "是否注入「她怎么说话」这一段（格式约束，不影响剧情设定）。",
@@ -1484,14 +1496,99 @@ async def _life_ask(prompt: str, *, system: str, task: str = "",
     return resp.response_content or ""
 
 
-async def _life_persona_text() -> str:
-    """给生成器看的「她是谁」：抽 1 档身份记忆的正文句子压成一段（不注入任何东西）。"""
+async def _life_preset_traits() -> str:
+    """从当前人设预设里抽「性格 / 兴趣 / 习惯」小节，给日程与梦境生成当素材。
+
+    人设预设（presets 表）比 tier1 更贴近「她怎么过日子」：作息、美食偏好、
+    陪伴分寸这些都写在里面 —— 日程贴着这些排才像她本人过的日子。
+    聊天专用小节（精选交互范例、身份防线、打字节奏）自动跳过：那是对话行为，不是生活。
+    """
+    if not bool(getattr(config, "LIFE_PRESET_TRAITS_ENABLED", True)):
+        return ""
+    import re as _re
+
+    keep = _re.compile(r"身份|定位|心性|性格|兴趣|爱好|习惯|作息|美食|睡眠|行为|准则|节奏|日常|生活|偏好|陪伴")
+    skip = _re.compile(r"范例|示例|对话|防线|应对|交互|打字|语言|Language|English|称呼")
     try:
-        tier1_dir = persona_memory._tier1_dir()
+        from nekro_agent.models.db_preset import DBPreset
     except Exception:  # noqa: BLE001
         return ""
-    chunks: list = []
     try:
+        rows = await DBPreset.all()
+    except Exception:  # noqa: BLE001
+        return ""
+    cands: list = []
+    for r in rows or []:
+        content = str(getattr(r, "content", "") or "")
+        if len(content.strip()) < 40:      # 占位/空人设（多账号实例里会有）
+            continue
+        cands.append((str(getattr(r, "name", "") or ""), content))
+    if not cands:
+        return ""
+    want = str(getattr(config, "LIFE_PRESET_NAME", "") or "").strip()
+    picked = None
+    if want:
+        for item in cands:
+            if want in item[0] or item[0] in want:
+                picked = item
+                break
+    if picked is None and len(cands) == 1:
+        picked = cands[0]
+    if picked is None:
+        picked = max(cands, key=lambda x: len(x[1]))
+        plugin.logger.info(
+            f"[life] 人设预设自动选中「{picked[0]}」（共 {len(cands)} 份，可在配置里指定）")
+    _name, content = picked
+
+    # 按 # 标题切小节：留「性格/习惯」类，跳过「范例/防线/打字」类
+    sections: list = []
+    head, buf = "", []
+    for line in content.splitlines():
+        if line.lstrip().startswith("#"):
+            if buf:
+                sections.append((head, "\n".join(buf)))
+            head = line.strip().lstrip("#").strip()
+            buf = []
+        else:
+            buf.append(line)
+    if buf:
+        sections.append((head, "\n".join(buf)))
+
+    kept: list = []
+    used = 0
+    for title, body in sections:
+        if not title:                     # 第一个标题前的开头：只是人设名，跳过
+            continue
+        if skip.search(title):
+            continue
+        if not keep.search(title):
+            continue
+        text = " ".join((title + " " + body).split())
+        if len(text) < 20:
+            continue
+        if used + len(text) > 900:
+            text = text[: max(0, 900 - used)]
+        if text:
+            kept.append(text)
+            used += len(text)
+        if used >= 900:
+            break
+    if not kept:                          # 整份人设没有可识别的小节 → 取开头一段兜底
+        return " ".join(content.split())[:700]
+    return "\n".join(kept)[:900]
+
+
+async def _life_persona_text() -> str:
+    """给生成器看的「她是谁 + 她怎么过日子」。
+
+    两段来源，互不拖累（一段坏了另一段照常）：
+    · tier1 身份记忆：身世与核心设定（原来的唯一来源）；
+    · 人设预设小节：性格、兴趣、作息、美食这类「生活习性」（2.8.3 新增）。
+    """
+    identity = ""
+    try:
+        tier1_dir = persona_memory._tier1_dir()
+        chunks: list = []
         for path in sorted(tier1_dir.glob("*.json")):
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
@@ -1504,9 +1601,17 @@ async def _life_persona_text() -> str:
                 text = " ".join(text.split())
                 if text:
                     chunks.append(text)
+        identity = "；".join(chunks)[:800]
     except Exception:  # noqa: BLE001
-        return ""
-    return "；".join(chunks)[:1200]
+        identity = ""
+    traits = ""
+    try:
+        traits = await _life_preset_traits()
+    except Exception as _exc:  # noqa: BLE001
+        plugin.logger.warning(f"[life] 人设性格小节提取失败（忽略）: {_exc}")
+    if identity and traits:
+        return f"【身份】\n{identity}\n【性格与习惯】\n{traits}"[:1700]
+    return (identity or traits)[:1700]
 
 
 try:
