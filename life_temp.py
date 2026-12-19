@@ -13,7 +13,8 @@
      "date": "2026-12-20", "start": "19:00", "end": "20:30",
      "doing": "去赴约吃饭", "place": "食堂", "note": "",
      "enabled": true, "created_at": 179769...}
-  ]
+  ],
+  "overrides": {"2026-12-20": {"summary": "...", "segments": [...]}}
 }
 
 会话隔离：
@@ -207,3 +208,56 @@ def list_chats(data_dir: Path) -> List[Dict[str, Any]]:
 
 def has_any(d: Dict[str, Any], day: Optional[date] = None) -> bool:
     return bool(items_for_day(d, day))
+
+
+# ---------------- 会话级后续日程覆写 ----------------
+# 临时事件触发后，按触发时刻改写「未发生」的日程。改写结果只存在本会话文件里，
+# 不写全局 life_state —— 其它会话仍看到原始日程（会话隔离）。
+# overrides: {date: DayPlan.to_json()}；override_meta: 最近一次改写的原因/时间。
+
+def get_override_plan(data_dir: Path, chat_key: str, day: str) -> Optional[Dict[str, Any]]:
+    d = load(data_dir, chat_key)
+    ov = d.get("overrides")
+    if not isinstance(ov, dict):
+        return None
+    raw = ov.get(str(day))
+    return raw if isinstance(raw, dict) else None
+
+
+def set_override_plan(data_dir: Path, chat_key: str, day: str,
+                      plan_raw: Dict[str, Any], meta: Optional[Dict[str, Any]] = None) -> bool:
+    d = load(data_dir, chat_key)
+    ov = d.get("overrides") if isinstance(d.get("overrides"), dict) else {}
+    ov = dict(ov)
+    ov[str(day)] = plan_raw
+    d["overrides"] = ov
+    if meta is not None:
+        om = d.get("override_meta") if isinstance(d.get("override_meta"), dict) else {}
+        om = dict(om)
+        om[str(day)] = meta
+        d["override_meta"] = om
+    return save(data_dir, chat_key, d)
+
+
+def clear_override_plan(data_dir: Path, chat_key: str, day: Optional[str] = None) -> bool:
+    d = load(data_dir, chat_key)
+    if day is None:
+        if "overrides" not in d and "override_meta" not in d:
+            return True
+        d.pop("overrides", None)
+        d.pop("override_meta", None)
+        return save(data_dir, chat_key, d)
+    ov = d.get("overrides")
+    changed = False
+    if isinstance(ov, dict) and str(day) in ov:
+        ov = dict(ov)
+        ov.pop(str(day), None)
+        d["overrides"] = ov
+        changed = True
+    om = d.get("override_meta")
+    if isinstance(om, dict) and str(day) in om:
+        om = dict(om)
+        om.pop(str(day), None)
+        d["override_meta"] = om
+        changed = True
+    return save(data_dir, chat_key, d) if changed else True

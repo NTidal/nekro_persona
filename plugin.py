@@ -1622,6 +1622,57 @@ async def _life_persona_text() -> str:
     return (identity or traits)[:1700]
 
 
+async def _life_temp_rewrite(chat_key: str, event: dict) -> dict:
+    """临时事件触发后，按会话改写当天未发生日程（存为 life_temp override）。"""
+    eng = persona_life.engine()
+    if eng is None or not getattr(eng, "on", False):
+        return {"ok": False, "skipped": "生活时间轴未启用"}
+    date_key = str(event.get("date") or "").strip()
+    if not date_key:
+        return {"ok": False, "skipped": "缺少日期"}
+    try:
+        data_dir = plugin.get_plugin_data_dir()
+        # 固定式日程日：该天不使用自动生成日程，覆写自动日程没有意义
+        try:
+            from datetime import date as _date
+            if persona_life_fixed.blocks_for(
+                    persona_life_fixed.load(data_dir), _date.fromisoformat(date_key)):
+                return {"ok": False, "skipped": "固定式日程生效中，不覆写自动日程"}
+        except ValueError:
+            pass
+        except Exception:  # noqa: BLE001
+            pass
+        raw = persona_life_temp.get_override_plan(data_dir, chat_key, date_key)
+        base_plan = persona_life.DayPlan.from_json(raw) if isinstance(raw, dict) else None
+        info = await eng.rewrite_future_plan(date_key, event, base_plan=base_plan)
+        plan = info.get("plan") if isinstance(info, dict) else None
+        if not info.get("ok") and info.get("skipped"):
+            plugin.logger.info(
+                f"[persona] 临时事件未改写日程: chat={chat_key} date={date_key} "
+                f"reason={info.get('skipped')}")
+        if info.get("ok") and plan is not None:
+            meta = {
+                "event_id": str(event.get("id") or ""),
+                "trigger_minute": info.get("trigger_minute"),
+                "target": info.get("target") or "",
+                "ev_kind": info.get("ev_kind") or "",
+                "at": int(time.time()),
+            }
+            ok = persona_life_temp.set_override_plan(
+                data_dir, chat_key, date_key, plan.to_json(), meta=meta)
+            if not ok:
+                return {"ok": False, "skipped": "覆写结果保存失败"}
+            plugin.logger.info(
+                f"[persona] 临时事件改写日程: chat={chat_key} date={date_key} "
+                f"trigger={info.get('trigger_minute')} target={info.get('target')}")
+            info = {k: v for k, v in info.items() if k != "plan"}
+            info["saved"] = True
+        return info
+    except Exception as exc:  # noqa: BLE001
+        plugin.logger.warning(f"[persona] 临时事件日程覆写异常: {exc!r}")
+        return {"ok": False, "skipped": f"覆写异常: {exc}"}
+
+
 try:
     # 记忆归纳也要守同一套世界观：把 life.json 的禁词表接过去。
     # memory_log 里一旦出现「下班/组长/通勤」，它会被第 ⑤ 段每轮注入，
@@ -4566,7 +4617,19 @@ async def persona_prompt(_ctx: schemas.AgentCtx) -> str:
                 pass
             # 固定式：当天若有手工填入的周期区块，**不再使用生成日程**，
             # 只在"此刻落在某个区块内"时注入；没落在任何区块 → 不注入。
-            _fx = persona_life_fixed.load(plugin.get_plugin_data_dir())
+            # 临时事件（会话隔离）：本会话自己的事件 / 改写后的日程
+            _lt_data_dir = plugin.get_plugin_data_dir()
+            _lt = persona_life_temp.load(_lt_data_dir, _ctx.chat_key)
+            _lt_today = persona_life_temp.items_for_day(_lt)
+            _lt_override = None
+            try:
+                _ov_raw = persona_life_temp.get_override_plan(
+                    _lt_data_dir, _ctx.chat_key, persona_life._today())
+                if isinstance(_ov_raw, dict):
+                    _lt_override = persona_life.DayPlan.from_json(_ov_raw)
+            except Exception:  # noqa: BLE001
+                _lt_override = None
+            _fx = persona_life_fixed.load(_lt_data_dir)
             _fx_today = persona_life_fixed.blocks_for(_fx)
             if _fx_today:
                 life_block = persona_life_fixed.render_block(
@@ -4574,12 +4637,10 @@ async def persona_prompt(_ctx: schemas.AgentCtx) -> str:
             else:
                 life_block = await _life_engine.block_for(
                     _ctx.chat_key, score=_score_hint, mood=_mood_hint,
+                    plan_override=_lt_override,
                 )
-            # 临时事件（会话隔离）：只读本会话（chat_key）的事件；不写全局生活状态，
-            # 也不会注入到别的会话。与固定式/自动日程是叠加关系（临时事件优先）。
+            # 临时事件块仍作为提示追加；即使没有 override 也能看到临时安排。
             try:
-                _lt = persona_life_temp.load(plugin.get_plugin_data_dir(), _ctx.chat_key)
-                _lt_today = persona_life_temp.items_for_day(_lt)
                 _lt_block = persona_life_temp.render_block(_lt_today)
                 if _lt_block:
                     life_block = (life_block + "\n" + _lt_block) if life_block else _lt_block
@@ -5863,11 +5924,16 @@ async def manage_life_temp(
         if not fid:
             return "请提供临时事件 id（可先 action=list 查看）。"
         items = d.get("items") or []
+        removed = [x for x in items if x.get("id") == fid]
         keep = [x for x in items if x.get("id") != fid]
         if len(keep) == len(items):
             return "没找到这条临时事件。"
         d["items"] = keep
         persona_life_temp.save(data_dir, _ctx.chat_key, d)
+        if removed:
+            day = str(removed[0].get("date") or "").strip()
+            if day:
+                persona_life_temp.clear_override_plan(data_dir, _ctx.chat_key, day)
         return f"已删除临时事件 {fid}。"
     if act in ("add", "save", "new"):
         item, err = persona_life_temp.validate_item({
@@ -5880,8 +5946,17 @@ async def manage_life_temp(
         if not persona_life_temp.save(data_dir, _ctx.chat_key, d):
             return "临时事件保存失败。"
         tail = f"，在{item['place']}" if item.get("place") else ""
-        return (f"已记下临时事件 {item['id']}：{item['date']} "
-                f"{item['start']}-{item['end']} {item['doing']}{tail}（仅本会话）")
+        msg = (f"已记下临时事件 {item['id']}：{item['date']} "
+               f"{item['start']}-{item['end']} {item['doing']}{tail}（仅本会话）")
+        try:
+            rew = await _life_temp_rewrite(_ctx.chat_key, item)
+            if rew.get("ok"):
+                msg += "；已按触发时刻改写后续日程（仅本会话）"
+            elif rew.get("skipped"):
+                msg += f"；未改写后续日程：{rew['skipped']}"
+        except Exception as _rw_exc:  # noqa: BLE001
+            plugin.logger.warning(f"[persona] 临时事件改写失败（忽略）: {_rw_exc}")
+        return msg
     return "未知 action，请用 add / list / cancel。"
 
 

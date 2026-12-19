@@ -1295,6 +1295,66 @@ def promise_hit(user_text: str, promise: Promise) -> bool:
             return True
     return False
 
+# ---------------- 日程改写（临时事件） ----------------
+# 临时事件（如临时饭局）触发时，需要按「触发时刻」改写当天还没发生的日程。
+# 先找未发生的同类事件（早/午/晚饭）顶替，再以它为锚点让模型把触发之后的段落重排。
+
+_MEAL_LABELS = {"breakfast": "早饭", "lunch": "午饭", "dinner": "晚饭"}
+_MEAL_WORDS = {
+    "breakfast": ("早饭", "早餐", "早点"),
+    "lunch": ("午饭", "午餐", "中饭", "中餐"),
+    "dinner": ("晚饭", "晚餐", "夜宵"),
+}
+_MEAL_WINDOWS = (
+    ("breakfast", 5 * 60, 10 * 60 + 30),
+    ("lunch", 10 * 60 + 30, 16 * 60),
+    ("dinner", 16 * 60, 22 * 60 + 30),
+)
+
+
+def _meal_kind(text: str, start_min: Optional[int] = None) -> str:
+    """判断是不是「早/午/晚饭」类事件；返回 breakfast / lunch / dinner 或空串。"""
+    t = str(text or "")
+    for kind, words in _MEAL_WORDS.items():
+        if any(w in t for w in words):
+            return kind
+    if any(w in t for w in ("吃饭", "吃", "饭", "餐", "食堂", "饭局", "聚餐")):
+        if start_min is not None:
+            m = int(start_min)
+            for kind, lo, hi in _MEAL_WINDOWS:
+                if lo <= m < hi:
+                    return kind
+    return ""
+
+
+def _parse_rewrite_segments(payload: Any) -> List["Segment"]:
+    """解析临时事件改写返回的 segments（部分日，不要求 3 段）。"""
+    if not isinstance(payload, dict):
+        return []
+    out: List[Segment] = []
+    for item in (payload.get("segments") or payload.get("events") or []):
+        if not isinstance(item, dict):
+            continue
+        window = _squeeze(item.get("window") or item.get("time"), 24)
+        for ch in ("—", "–", "－", "~", "～", "至", "到"):
+            window = window.replace(ch, "-")
+        window = window.replace("：", ":").replace(" ", "")
+        if "-" not in window:
+            continue
+        left, right = window.split("-", 1)
+        start, end = _minute(left), _minute(right)
+        doing = _squeeze(item.get("doing") or item.get("activity"), 120)
+        if start is None or end is None or not doing:
+            continue
+        if end <= start:
+            end += 24 * 60
+        out.append(Segment(start, end, doing,
+                           _flatten_text(item.get("feel") or item.get("feels"), 24),
+                           _clip_seg_mood(item.get("mood"))))
+    out.sort(key=lambda x: x.start)
+    return out
+
+
 # ---------------- 引擎 ----------------
 
 class Engine:
@@ -1962,9 +2022,218 @@ class Engine:
                 "**别写进笔记或长期记忆**——它是会变的东西。)")
         return body + "\n" + tail
 
+    async def rewrite_future_plan(self, date_key: str, event: Dict[str, Any], *,
+                                  base_plan: Optional[DayPlan] = None,
+                                  now: Optional[datetime] = None) -> Dict[str, Any]:
+        """临时事件触发后，从触发时刻起覆写当天「未发生」的日程。
+
+        决策链：
+        1. 触发时刻之前（已发生）的段落原样保留；当前段在触发时刻切开；
+        2. 在未发生的段落里找「同类事件」（早/午/晚饭）用临时事件顶替；
+        3. 以临时事件为锚点，让模型把触发之后的其余段落重排；
+        4. 返回新 DayPlan，不写全局 life_state（调用方按会话保存 override）。
+        """
+        now = now or datetime.now()
+        today = _today(now)
+        date_key = str(date_key or "").strip()
+        if not date_key:
+            return {"ok": False, "skipped": "缺少日期"}
+        if date_key < today:
+            return {"ok": False, "skipped": "日期已经过去"}
+        cut = (now.hour * 60 + now.minute) if date_key == today else 0
+        if cut >= 24 * 60:
+            return {"ok": False, "skipped": "当天已结束"}
+        es = event.get("start_min")
+        ee = event.get("end_min")
+        if es is None:
+            es = _minute(event.get("start") or "")
+        if ee is None:
+            ee = _minute(event.get("end") or "")
+        try:
+            es, ee = int(es), int(ee)
+        except (TypeError, ValueError):
+            return {"ok": False, "skipped": "临时事件时间无效"}
+        if ee <= es:
+            return {"ok": False, "skipped": "临时事件时间无效"}
+        if date_key == today and ee <= cut:
+            return {"ok": False, "skipped": "临时事件已经过去，无需覆写"}
+        if base_plan is None:
+            try:
+                state = await self.load()
+                base_plan = state.plans.get(date_key)
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "skipped": f"读取日程失败: {exc!r}"}
+        if base_plan is None:
+            return {"ok": False, "skipped": "没有这天的日程骨架"}
+        segs = sorted(base_plan.segments or [], key=lambda s: s.start)
+        past: List[Segment] = []
+        future_orig: List[Segment] = []
+        for seg in segs:
+            if seg.end <= cut:
+                past.append(seg)
+            elif seg.start < cut:
+                if cut > seg.start:
+                    past.append(Segment(seg.start, cut, seg.doing, seg.feel, seg.mood))
+                future_orig.append(Segment(cut, seg.end, seg.doing, seg.feel, seg.mood))
+            else:
+                future_orig.append(seg)
+        if not future_orig:
+            return {"ok": False, "skipped": "触发时间之后没有未发生的日程"}
+
+        ev_text = " ".join(str(event.get(k) or "") for k in ("label", "doing", "place", "note"))
+        ev_kind = _meal_kind(ev_text, es)
+        target: Optional[Segment] = None
+        if ev_kind:
+            cands = [s for s in future_orig
+                     if _meal_kind(f"{s.doing} {s.feel}", s.start) == ev_kind]
+            if not cands:
+                return {"ok": False,
+                        "skipped": f"后续日程里没有同类事件（{_MEAL_LABELS.get(ev_kind, ev_kind)}）"}
+            target = min(cands, key=lambda s: abs(s.start - es))
+        else:
+            overlap = [s for s in future_orig if s.start < ee and s.end > es]
+            if overlap:
+                target = max(overlap, key=lambda s: min(s.end, ee) - max(s.start, es))
+            elif future_orig:
+                target = min(future_orig, key=lambda s: abs(s.start - es))
+
+        event_doing = _squeeze(
+            str(event.get("doing") or event.get("label") or "临时安排") +
+            (f"，在{event.get('place')}" if event.get("place") else ""), 120)
+        event_line = f"- {_hhmm(es)}-{_hhmm(ee)}：{event_doing}"
+        for k, label in (("label", "名称"), ("note", "备注")):
+            v = str(event.get(k) or "").strip()
+            if v:
+                event_line += f"（{label}：{_squeeze(v, 40)}）"
+
+        rem = max(1, 1440 - cut)
+        span_h = max(1, rem // 60)
+        lo_cfg = max(3, min(16, int(self._cfg("LIFE_PLAN_MIN_SEGMENTS", PLAN_MIN_SEGMENTS))))
+        hi_cfg = max(lo_cfg, min(PLAN_MAX_SEGMENTS,
+                                 int(self._cfg("LIFE_PLAN_MAX_SEGMENTS", PLAN_MAX_SEGMENTS))))
+        lo = max(2, min(lo_cfg, 3 + span_h // 3))
+        hi = max(lo, min(hi_cfg, 3 + span_h))
+
+        lines: List[str] = [
+            f"日程修订：{date_key}，现在是 {_hhmm(cut)}。",
+            f"触发时刻：{_hhmm(cut)}；只改写此刻之后**还没发生**的日程。",
+            "",
+            "【原定后续日程（将被改写）】",
+        ]
+        lines += [f"- {s.window} {s.doing}（{s.feel}）" for s in future_orig]
+        lines += [
+            "",
+            "【临时事件（必须原样安排，时间不能变）】",
+            event_line,
+            "",
+        ]
+        if target is not None and ev_kind:
+            lines += [
+                "【同类事件顶替】",
+                f"原日程里的{_MEAL_LABELS.get(ev_kind, '同类安排')}"
+                f"（{target.window} {target.doing}）要用上面的临时事件顶替，原段不要再保留。",
+                "",
+            ]
+        lines += [
+            "【改写要求】",
+            f"- 只输出从 {_hhmm(cut)} 到 24:00 的完整段落：首段从 {_hhmm(cut)} 开始，"
+            "最后一段到 24:00 结束，前后相接，尽量不留空档。",
+            f"- 段落数 {lo}-{hi}；每段 window 写成 HH:MM-HH:MM。",
+            "- 以临时事件为锚点重排其余未发生的段落：提前准备、临时事件、之后收尾要自然衔接。",
+            "- doing 写具体的小动作；feel 用 1-3 个短词；mood 是这一段的心情底子（-40~40）。",
+            "- 允许保留原日程里合理的段落，但要把时间线重新排顺；不要出现这个世界没有的东西。",
+            "- 只回 JSON，不要解释："
+            '{"summary": "一句话说修订后的今天", "segments": '
+            '[{"window": "HH:MM-HH:MM", "doing": "...", "feel": "...", "mood": 0}]}',
+        ]
+        persona = await self._persona_text()
+        system = ("你在替一个角色修订当天的日程。她的设定如下，修订要贴着这个设定过。\n"
+                  f"【角色】\n{persona or '（设定缺失，按作息规律、生活平淡的普通人来写）'}")
+        raw = await self._ask_model("\n".join(lines), system=system,
+                                    task=f"life_temp_rewrite:{date_key}",
+                                    max_tokens=self._plan_tokens(1))
+        if not raw:
+            return {"ok": False, "skipped": "模型调用失败"}
+        payload = _loose_json(raw)
+        fut = _parse_rewrite_segments(payload)
+        if not fut:
+            return {"ok": False, "skipped": "模型输出无法解析"}
+        norm_fut: List[Segment] = []
+        for s in fut:
+            a, b = max(int(s.start), cut), min(int(s.end), 1440)
+            if b > a and s.doing:
+                norm_fut.append(Segment(a, b, s.doing, s.feel, s.mood))
+        norm_fut.sort(key=lambda x: x.start)
+        if not norm_fut:
+            return {"ok": False, "skipped": "模型输出没有有效段落"}
+        # 同类事件（早/午/晚饭）必须由临时事件顶替：模型若还保留了原同类事件的旧段，剔掉。
+        # 只剔与原同类段时间重叠 ≥ 一半的段，避免误删「饭局散了」这类叙述段。
+        if ev_kind and target is not None:
+            kept: List[Segment] = []
+            for s in norm_fut:
+                ov = max(0, min(s.end, target.end) - max(s.start, target.start))
+                span = max(1, int(s.end) - int(s.start))
+                same_text = (s.doing == target.doing or
+                             (target.doing[:20] and target.doing[:20] in s.doing))
+                if _meal_kind(f"{s.doing} {s.feel}", s.start) == ev_kind \
+                        and ov * 2 >= span and same_text:
+                    continue
+                kept.append(s)
+            norm_fut = kept
+
+        anchor_s, anchor_e = max(es, cut), min(ee, 1440)
+        if anchor_e <= anchor_s:
+            return {"ok": False, "skipped": "临时事件不在可改写范围内"}
+        ev_feel = target.feel if target is not None else ""
+        ev_mood = int(target.mood) if target is not None else 0
+        trimmed: List[Segment] = []
+        for s in norm_fut:
+            if s.end <= anchor_s or s.start >= anchor_e:
+                trimmed.append(s)
+            else:
+                if s.start < anchor_s:
+                    trimmed.append(Segment(s.start, anchor_s, s.doing, s.feel, s.mood))
+                if s.end > anchor_e:
+                    trimmed.append(Segment(anchor_e, s.end, s.doing, s.feel, s.mood))
+        event_seg = Segment(anchor_s, anchor_e, event_doing, ev_feel, ev_mood)
+        trimmed.append(event_seg)
+        trimmed.sort(key=lambda x: x.start)
+        if trimmed and trimmed[0].start > cut and trimmed[0] is not event_seg:
+            first = trimmed[0]
+            trimmed[0] = Segment(cut, first.end, first.doing, first.feel, first.mood)
+        if trimmed and trimmed[-1].end < 1440:
+            last = trimmed[-1]
+            trimmed.append(Segment(last.end, 1440, "睡下了，等这一天过去", "安宁", 0))
+
+        # 去掉模型可能给出的重叠段（保留先出现的时间段），并合并完全相同的相邻段
+        merged: List[Segment] = []
+        for s in sorted(past + trimmed, key=lambda x: x.start):
+            if merged and s.start < merged[-1].end:
+                if s.end <= merged[-1].end:
+                    continue
+                s = Segment(merged[-1].end, s.end, s.doing, s.feel, s.mood)
+            if merged and s.start == merged[-1].end and s.doing == merged[-1].doing \
+                    and s.feel == merged[-1].feel and s.mood == merged[-1].mood:
+                merged[-1].end = s.end
+                continue
+            if s.end > s.start and s.doing:
+                merged.append(s)
+
+        ok, why = validate_plan(merged)
+        if not ok:
+            return {"ok": False, "skipped": f"改写结果不合格: {why}"}
+        summary = _squeeze(payload.get("summary") if isinstance(payload, dict) else "", 80)
+        plan = DayPlan(summary or base_plan.summary, merged, source="temp_rewrite")
+        return {
+            "ok": True, "plan": plan, "date": date_key, "trigger_minute": cut,
+            "target": (f"{target.window} {target.doing}" if target is not None else ""),
+            "ev_kind": ev_kind,
+        }
+
     # ---- 注入入口（B2：接进 persona_prompt） ----
     async def block_for(self, chat_key: str, *, now: Optional[float] = None,
-                        score: int = 0, mood: int = 0) -> str:
+                        score: int = 0, mood: int = 0,
+                        plan_override: Optional[DayPlan] = None) -> str:
         """给 prompt 用的生活块。**永不抛异常、永不阻塞回复**。
 
         两个设计约束：
@@ -1979,6 +2248,9 @@ class Engine:
         # 缓存键要带上「说得多细」和「要不要收着」—— 同一频道不同用户档位不同，
         # 只按 chat_key 缓存会把 A 的细化版本发给还不熟的 B。
         cache_key = (chat_key, date_key, int(score) >= 20, int(mood) <= -30, self._horizon())
+        if plan_override is not None:
+            cache_key = cache_key + (
+                f"{getattr(plan_override, 'built_at', '')}|{len(plan_override.segments or [])}",)
         # 跨天时先裁掉昨天的条目（O(1) 判断，只有换天那一刻才真的扫一遍）
         if date_key != _CACHE_DAY:
             dropped = prune_block_cache(date_key)
@@ -2022,6 +2294,14 @@ class Engine:
             if self.tick(state, now=ts):
                 await self.save(state)
 
+        if plan_override is not None:
+            try:
+                state = DayState.from_json(state.to_json())
+                state.plans[date_key] = plan_override
+                state.date = date_key
+                _BASE_MOOD[date_key] = seed_mood(state)
+            except Exception:  # noqa: BLE001
+                pass
         text = self.render(state, chat_key=chat_key, score=score, mood=mood)
         _BLOCK_CACHE[cache_key] = (ts, text)
         return text

@@ -3731,6 +3731,10 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
             "today": today,
             "active": active,
             "block": _lt.render_block(today),
+            "override": (d.get("overrides") or {}).get(time.strftime("%Y-%m-%d"))
+            if isinstance(d.get("overrides"), dict) else None,
+            "override_meta": (d.get("override_meta") or {}).get(time.strftime("%Y-%m-%d"))
+            if isinstance(d.get("override_meta"), dict) else None,
         }
 
     @router.post("/api/life_temp", summary="日程临时事件：按会话隔离的新增/修改/删除")
@@ -3751,8 +3755,13 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
             fid = str(body.get("id") or "").strip()
             if not fid:
                 return {"ok": False, "error": "缺少 id"}
+            removed = [x for x in items if x.get("id") == fid]
             d["items"] = [x for x in items if x.get("id") != fid]
             _lt.save(data_dir, chat_key, d)
+            if removed:
+                day = str(removed[0].get("date") or "").strip()
+                if day:
+                    _lt.clear_override_plan(data_dir, chat_key, day)
             return {"ok": True, "deleted": fid, "chat_key": chat_key}
 
         if op == "toggle":
@@ -3761,6 +3770,9 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
                 if x.get("id") == fid:
                     x["enabled"] = not bool(x.get("enabled", True))
                     _lt.save(data_dir, chat_key, d)
+                    day = str(x.get("date") or "").strip()
+                    if day:
+                        _lt.clear_override_plan(data_dir, chat_key, day)
                     return {"ok": True, "enabled": x["enabled"], "chat_key": chat_key}
             return {"ok": False, "error": "没找到该条目"}
 
@@ -3777,7 +3789,15 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
             items.append(item)
         d["items"] = items
         ok = _lt.save(data_dir, chat_key, d)
-        return {"ok": ok, "item": item, "replaced": replaced, "chat_key": chat_key}
+        rewrite: Dict[str, Any] = {}
+        if ok:
+            try:
+                from .plugin import _life_temp_rewrite as _lt_rewrite
+                rewrite = await _lt_rewrite(chat_key, item)
+            except Exception as exc:  # noqa: BLE001
+                rewrite = {"ok": False, "skipped": f"覆写异常: {exc}"}
+        return {"ok": ok, "item": item, "replaced": replaced, "chat_key": chat_key,
+                "rewrite": rewrite}
 
     @router.get("/api/life_temp_chats", summary="日程临时事件：可选会话键（供管理页下拉）")
     async def api_life_temp_chats(request: Request) -> Dict[str, Any]:

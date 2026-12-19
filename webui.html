@@ -2575,6 +2575,10 @@ body.is-scrolling .dialog-foot {
               <summary>本会话当前临时安排注入块</summary>
               <pre id="ltBlock"></pre>
             </details>
+            <details class="lm-block" id="ltOverrideBox" hidden style="margin-top:10px">
+              <summary>本会话覆写后的今日日程</summary>
+              <div id="ltOverride" class="list-stack" style="margin-top:8px"></div>
+            </details>
             <div id="ltForm" hidden>
               <div class="fx-grid">
                 <input class="field" id="ltDoing" placeholder="在做什么（必填，如：赴约吃饭）">
@@ -7998,6 +8002,29 @@ goto('overview');
     } catch (e) { /* 忽略下拉加载失败 */ }
   }
 
+  function ltFmtMin(m) {
+    const x = Math.max(0, Math.min(1440, Number(m) || 0));
+    return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
+  }
+
+  function ltRenderOverride(ov, meta) {
+    const box = $('#ltOverrideBox');
+    const el = $('#ltOverride');
+    if (!box || !el) return;
+    const segs = (ov && Array.isArray(ov.segments)) ? ov.segments : [];
+    if (!segs.length) { box.hidden = true; el.innerHTML = ''; return; }
+    box.hidden = false;
+    const head = `<div class="list-meta"><span class="muted" style="font-size:10px">${
+      esc(ov.summary || '')}${meta && meta.target ? ' · 顶替：' + esc(meta.target) : ''}</span></div>`;
+    el.innerHTML = head + segs.map((s) => `
+      <div class="list-item" style="cursor:default">
+        <div class="list-copy">
+          <strong>${ltFmtMin(s.start)}-${ltFmtMin(s.end)} · ${esc(s.doing || '')}</strong>
+          <div class="list-meta"><span class="muted" style="font-size:10px">${esc(s.feel || '')}</span></div>
+        </div>
+      </div>`).join('');
+  }
+
   function ltRenderList() {
     const list = $('#ltList');
     if (!list) return;
@@ -8034,6 +8061,7 @@ goto('overview');
       LTS.items = [];
       ltRenderList();
       ltRenderBlock('');
+      ltRenderOverride(null, null);
       return;
     }
     try {
@@ -8049,6 +8077,7 @@ goto('overview');
       ltMsg('');
       ltRenderList();
       ltRenderBlock(d.block || '');
+      ltRenderOverride(d.override, d.override_meta);
     } catch (e) {
       ltMsg('读取失败：' + (e.message || e), true);
     }
@@ -8093,7 +8122,11 @@ goto('overview');
       const r = await postAction('life_temp', { chat_key: ck, item });
       if (r && r.ok) {
         ltCloseForm();
-        ltMsg('已保存');
+        let msg = '已保存';
+        const rw = r.rewrite || {};
+        if (rw.ok) msg += '（已按触发时刻改写本会话后续日程）';
+        else if (rw.skipped) msg += '（未改写：' + rw.skipped + '）';
+        ltMsg(msg);
         ltLoad();
       } else {
         ltMsg('保存失败：' + ((r && r.error) || '未知错误'), true);
