@@ -1425,6 +1425,7 @@ from . import consolidator as persona_consolidator  # noqa: E402  # 关系记忆
 from . import memory_log as persona_memlog  # noqa: E402  # 关系记忆存储
 from . import life as persona_life
 from . import life_fixed as persona_life_fixed
+from . import life_temp as persona_life_temp
 from . import commitments as persona_commitments
 from . import longmem as persona_longmem  # noqa: E402  # 生活时间轴（日程/手感/梦）
 
@@ -4574,6 +4575,18 @@ async def persona_prompt(_ctx: schemas.AgentCtx) -> str:
                 life_block = await _life_engine.block_for(
                     _ctx.chat_key, score=_score_hint, mood=_mood_hint,
                 )
+            # 临时事件（会话隔离）：只读本会话（chat_key）的事件；不写全局生活状态，
+            # 也不会注入到别的会话。与固定式/自动日程是叠加关系（临时事件优先）。
+            try:
+                _lt = persona_life_temp.load(plugin.get_plugin_data_dir(), _ctx.chat_key)
+                _lt_today = persona_life_temp.items_for_day(_lt)
+                _lt_block = persona_life_temp.render_block(_lt_today)
+                if _lt_block:
+                    life_block = (life_block + "\n" + _lt_block) if life_block else _lt_block
+                    plugin.logger.info(
+                        f"[persona] 临时事件注入: {len(_lt_today)} 条 chat={_ctx.chat_key}")
+            except Exception as _lt_exc:  # noqa: BLE001
+                plugin.logger.warning(f"[persona] 临时事件注入失败（忽略）: {_lt_exc}")
     except Exception as e:  # noqa: BLE001
         plugin.logger.warning(f"[persona] 生活状态预取失败，本轮跳过: {e}")
 

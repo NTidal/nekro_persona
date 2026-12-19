@@ -3713,6 +3713,72 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
         ok = _fx.save(plugin.get_plugin_data_dir(), d)
         return {"ok": ok, "item": item, "replaced": replaced}
 
+    @router.get("/api/life_temp", summary="日程临时事件（按会话隔离，必须传 chat_key）")
+    async def api_life_temp_get(request: Request) -> Dict[str, Any]:
+        _check_key(request)
+        from . import life_temp as _lt
+
+        chat_key = str(request.query_params.get("chat_key") or "").strip()
+        if not chat_key:
+            return {"ok": False, "error": "chat_key 必填（会话隔离：一次只能读写一个会话）"}
+        d = _lt.load(plugin.get_plugin_data_dir(), chat_key)
+        today = _lt.items_for_day(d)
+        active = _lt.current_items(today)
+        return {
+            "ok": True,
+            "chat_key": chat_key,
+            "items": d.get("items") or [],
+            "today": today,
+            "active": active,
+            "block": _lt.render_block(today),
+        }
+
+    @router.post("/api/life_temp", summary="日程临时事件：按会话隔离的新增/修改/删除")
+    async def api_life_temp_post(request: Request) -> Dict[str, Any]:
+        _check_key(request)
+        from . import life_temp as _lt
+
+        body = await _json_body(request)
+        chat_key = str(body.get("chat_key") or "").strip()
+        if not chat_key:
+            return {"ok": False, "error": "chat_key 必填（会话隔离：一次只能读写一个会话）"}
+        data_dir = plugin.get_plugin_data_dir()
+        d = _lt.load(data_dir, chat_key)
+        items = d.get("items") or []
+        op = str(body.get("op") or "save").strip().lower()
+
+        if op == "delete":
+            fid = str(body.get("id") or "").strip()
+            if not fid:
+                return {"ok": False, "error": "缺少 id"}
+            d["items"] = [x for x in items if x.get("id") != fid]
+            _lt.save(data_dir, chat_key, d)
+            return {"ok": True, "deleted": fid, "chat_key": chat_key}
+
+        if op == "toggle":
+            fid = str(body.get("id") or "").strip()
+            for x in items:
+                if x.get("id") == fid:
+                    x["enabled"] = not bool(x.get("enabled", True))
+                    _lt.save(data_dir, chat_key, d)
+                    return {"ok": True, "enabled": x["enabled"], "chat_key": chat_key}
+            return {"ok": False, "error": "没找到该条目"}
+
+        item, err = _lt.validate_item(body.get("item") or {})
+        if err:
+            return {"ok": False, "error": err}
+        replaced = False
+        for i, x in enumerate(items):
+            if x.get("id") == item["id"]:
+                items[i] = item
+                replaced = True
+                break
+        if not replaced:
+            items.append(item)
+        d["items"] = items
+        ok = _lt.save(data_dir, chat_key, d)
+        return {"ok": ok, "item": item, "replaced": replaced, "chat_key": chat_key}
+
     @router.get("/api/life_state", summary="生活时间轴：今天的日程 / 当前时段 / 手感（只读）")
     async def api_life_state(request: Request) -> Dict[str, Any]:
         """看「她现在在过什么日子」。开关关掉时返回 enabled=false，不生成任何东西。"""
