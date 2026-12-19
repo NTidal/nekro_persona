@@ -5802,6 +5802,91 @@ async def manage_commitments(
 
 @plugin.mount_sandbox_method(
     SandboxMethodType.TOOL,
+    name="临时事件",
+    description=(
+        "管理**本会话**的日程临时事件（一次性、只影响本会话的日程，比如突发的饭局邀请）。"
+        "临时事件不会写进全局日程，其它会话看不到。\n"
+        "action 取值：\n"
+        "- add：新增（doing 必填；date YYYY-MM-DD 可空=今天；start/end HH:MM；place/note/label 可空）\n"
+        "- list：查看本会话全部临时事件\n"
+        "- cancel：删除（id；可先 action=list 取 id）\n"
+        "只有对方明确约了具体时间/安排且你答应了，才用 add；不要凭猜测新增。"
+    ),
+)
+async def manage_life_temp(
+    _ctx: schemas.AgentCtx,
+    action: str,
+    id: str = "",
+    date: str = "",
+    start: str = "",
+    end: str = "",
+    doing: str = "",
+    place: str = "",
+    note: str = "",
+    label: str = "",
+) -> str:
+    """管理本会话的日程临时事件（add / list / cancel）。
+
+    Args:
+        action (str): add / list / cancel
+        id (str): cancel 时的临时事件 id（可先 list）
+        date (str): YYYY-MM-DD；空则今天
+        start (str): 开始时间 HH:MM
+        end (str): 结束时间 HH:MM
+        doing (str): 在做什么（必填）
+        place (str): 地点（可空）
+        note (str): 备注（可空）
+        label (str): 名称（可空）
+
+    Returns:
+        str: 操作结果说明。
+    """
+    if not persona_life.is_on():
+        return "生活时间轴未启用（LIFE_ENABLED），临时事件不会注入。"
+    data_dir = plugin.get_plugin_data_dir()
+    d = persona_life_temp.load(data_dir, _ctx.chat_key)
+    act = str(action or "").strip().lower()
+    if act == "list":
+        items = d.get("items") or []
+        if not items:
+            return "本会话还没有临时事件。"
+        out = []
+        for x in items[-20:]:
+            tail = f"，在{x.get('place')}" if x.get("place") else ""
+            extra = f"（{x.get('note')}）" if x.get("note") else ""
+            out.append(
+                f"- {x.get('id')} · {x.get('date')} {x.get('start')}-{x.get('end')} · "
+                f"{x.get('doing')}{tail}{extra}")
+        return "本会话的临时事件：\n" + "\n".join(out)
+    if act in ("cancel", "delete", "remove"):
+        fid = str(id or "").strip()
+        if not fid:
+            return "请提供临时事件 id（可先 action=list 查看）。"
+        items = d.get("items") or []
+        keep = [x for x in items if x.get("id") != fid]
+        if len(keep) == len(items):
+            return "没找到这条临时事件。"
+        d["items"] = keep
+        persona_life_temp.save(data_dir, _ctx.chat_key, d)
+        return f"已删除临时事件 {fid}。"
+    if act in ("add", "save", "new"):
+        item, err = persona_life_temp.validate_item({
+            "label": label, "date": date, "start": start, "end": end,
+            "doing": doing, "place": place, "note": note, "enabled": True,
+        })
+        if err:
+            return f"临时事件校验失败：{err}"
+        d.setdefault("items", []).append(item)
+        if not persona_life_temp.save(data_dir, _ctx.chat_key, d):
+            return "临时事件保存失败。"
+        tail = f"，在{item['place']}" if item.get("place") else ""
+        return (f"已记下临时事件 {item['id']}：{item['date']} "
+                f"{item['start']}-{item['end']} {item['doing']}{tail}（仅本会话）")
+    return "未知 action，请用 add / list / cancel。"
+
+
+@plugin.mount_sandbox_method(
+    SandboxMethodType.TOOL,
     name="回忆原话",
     description=(
         "在最近 30 天（可指定）的**原始消息**里按关键词找回未被改写的原话。"

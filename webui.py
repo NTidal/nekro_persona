@@ -3779,6 +3779,28 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
         ok = _lt.save(data_dir, chat_key, d)
         return {"ok": ok, "item": item, "replaced": replaced, "chat_key": chat_key}
 
+    @router.get("/api/life_temp_chats", summary="日程临时事件：可选会话键（供管理页下拉）")
+    async def api_life_temp_chats(request: Request) -> Dict[str, Any]:
+        _check_key(request)
+        from . import life_temp as _lt
+
+        keys: List[str] = []
+        try:
+            from collections import Counter
+
+            from nekro_agent.models.db_chat_message import DBChatMessage
+
+            rows = await DBChatMessage.all().order_by("-id").limit(600)
+            cnt = Counter(str(getattr(r, "chat_key", "")) for r in rows)
+            keys = [k for k, _ in cnt.most_common(24) if k]
+        except Exception:  # noqa: BLE001
+            keys = []
+        for entry in _lt.list_chats(plugin.get_plugin_data_dir()):
+            ck = str(entry.get("chat_key") or "").strip()
+            if ck and ck not in keys:
+                keys.append(ck)
+        return {"ok": True, "chat_keys": [{"key": k} for k in keys]}
+
     @router.get("/api/life_state", summary="生活时间轴：今天的日程 / 当前时段 / 手感（只读）")
     async def api_life_state(request: Request) -> Dict[str, Any]:
         """看「她现在在过什么日子」。开关关掉时返回 enabled=false，不生成任何东西。"""

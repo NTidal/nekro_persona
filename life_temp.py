@@ -186,5 +186,24 @@ def render_block(items: List[Dict[str, Any]], now: Optional[datetime] = None) ->
     return "\n".join(lines)
 
 
+def list_chats(data_dir: Path) -> List[Dict[str, Any]]:
+    """列出已有临时事件文件的会话（只返回元信息，供管理页选择会话）。"""
+    out: List[Dict[str, Any]] = []
+    root = Path(data_dir) / "backgrounds" / "life_temp"
+    try:
+        files = sorted(root.glob("*.json"))
+    except Exception:  # noqa: BLE001
+        return out
+    for f in files:
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        ck = str(d.get("chat_key") or "").strip() if isinstance(d, dict) else ""
+        if ck:
+            out.append({"chat_key": ck, "count": len(d.get("items") or [])})
+    return out
+
+
 def has_any(d: Dict[str, Any], day: Optional[date] = None) -> bool:
     return bool(items_for_day(d, day))

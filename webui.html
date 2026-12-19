@@ -2549,6 +2549,50 @@ body.is-scrolling .dialog-foot {
             </div>
           </div>
         </div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">临时事件（按会话隔离）</h2>
+              <p class="card-sub">一次性临时安排（比如突发饭局邀请）。只注入选中的会话，不写进全局日程，其它会话看不到。</p>
+            </div>
+            <div class="head-actions">
+              <button class="btn sm primary" type="button" id="ltAddBtn">新增事件</button>
+              <button class="btn sm" type="button" id="ltReloadBtn">刷新</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="toolbar" style="margin-bottom:10px">
+              <div class="search-wrap" style="flex:1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input class="field" id="ltChatKey" list="ltChatKeys" type="search"
+                       placeholder="选择或输入会话键，如 onebot_v11-group_123456">
+                <datalist id="ltChatKeys"></datalist>
+              </div>
+              <button class="btn sm" type="button" id="ltLoadBtn">加载</button>
+            </div>
+            <div class="list-stack" id="ltList"></div>
+            <details class="lm-block" style="margin-top:10px">
+              <summary>本会话当前临时安排注入块</summary>
+              <pre id="ltBlock"></pre>
+            </details>
+            <div id="ltForm" hidden>
+              <div class="fx-grid">
+                <input class="field" id="ltDoing" placeholder="在做什么（必填，如：赴约吃饭）">
+                <input class="field" id="ltLabel" placeholder="名称（可空）">
+                <input class="field" id="ltPlace" placeholder="地点（可空）">
+                <input class="field" id="ltDate" placeholder="日期 2026-12-20" style="max-width:150px">
+                <input class="field" id="ltStart" placeholder="开始 19:00" style="max-width:130px">
+                <input class="field" id="ltEnd" placeholder="结束 20:30" style="max-width:130px">
+                <input class="field" id="ltNote" placeholder="备注（可空）">
+              </div>
+              <div class="head-actions" style="margin-top:10px">
+                <button class="btn sm primary" type="button" id="ltSave">保存</button>
+                <button class="btn sm" type="button" id="ltCancel">取消</button>
+                <span class="lm-hint" id="ltMsg"></span>
+              </div>
+            </div>
+          </div>
+        </div>
       <div class="card">
         <div class="card-head">
           <div>
@@ -4395,7 +4439,7 @@ function renderLife(d) {
 /* ---------------- 导航 ---------------- */
 const PAGES = ['longmem', 'overview', 'life', 'memory', 'favor', 'rules', 'preview', 'cards', 'memo', 'anchor', 'memlog', 'trash', 'transfer', 'settings'];
 const LOADERS = {
-  overview: loadOverview, life: () => { loadLife(); fxLoad(); },
+  overview: loadOverview, life: () => { loadLife(); fxLoad(); ltInit(); },
   memory: loadMemory, longmem: loadLongmem,
   favor: loadFavor, rules: loadRules,
   preview: loadPreview, cards: loadCards, memo: loadMemo, anchor: loadAnchor, memlog: loadMemlog,
@@ -4479,6 +4523,7 @@ $('#lifeRefreshBtn').addEventListener('click', async () => {
   if (state.tab !== 'life') return;
   toast('正在刷新日程…', 'info', 1200);
   await loadLife();
+  await ltLoad();
 });
 function pickLifeDay(date) {
   if (!date) return;
@@ -7910,6 +7955,201 @@ goto('overview');
       fxLoad();
     } catch (e) {
       fxMsg('操作失败：' + (e.message || e), true);
+    }
+  });
+
+
+  /* ---------------- 临时事件（按会话隔离） ---------------- */
+  const LTS = { items: [], editing: null, chat_key: '', chatKeys: [] };
+
+  function ltKey() {
+    return ($('#ltChatKey')?.value || '').trim();
+  }
+
+  function ltMsg(t, err) {
+    const el = $('#ltMsg');
+    if (!el) return;
+    el.textContent = t || '';
+    el.classList.toggle('err', !!err);
+  }
+
+  function ltToday() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  function ltRenderBlock(block) {
+    const el = $('#ltBlock');
+    if (el) el.textContent = block || '（本会话当前没有临时安排注入）';
+  }
+
+  async function ltLoadChatKeys() {
+    try {
+      const d = await load('life_temp_chats');
+      if (!d || d.ok === false) return;
+      LTS.chatKeys = d.chat_keys || [];
+      const dl = $('#ltChatKeys');
+      if (dl) {
+        dl.innerHTML = LTS.chatKeys.map((k) => `<option value="${esc(k.key)}"></option>`).join('');
+      }
+      const inp = $('#ltChatKey');
+      if (inp && !inp.value && LTS.chatKeys.length) inp.value = LTS.chatKeys[0].key;
+    } catch (e) { /* 忽略下拉加载失败 */ }
+  }
+
+  function ltRenderList() {
+    const list = $('#ltList');
+    if (!list) return;
+    if (!LTS.chat_key) {
+      list.innerHTML = '<div class="empty-inline">先选择或输入会话键（临时事件按会话隔离）。</div>';
+      return;
+    }
+    if (!LTS.items.length) {
+      list.innerHTML = '<div class="empty-inline">这个会话还没有临时事件。</div>';
+      return;
+    }
+    list.innerHTML = LTS.items.map((it) => `
+      <div class="list-item" data-lt-id="${esc(it.id)}">
+        <div class="list-copy">
+          <strong>${esc(it.doing)}
+            <span class="badge">${esc(it.date)}</span>
+            <span class="badge">${esc(it.start)}-${esc(it.end)}</span>
+            ${it.enabled === false ? '<span class="badge warn">已停用</span>' : ''}</strong>
+          <p>${esc(it.label || '')}${it.place ? ' · ' + esc(it.place) : ''}${it.note ? ' · ' + esc(it.note) : ''}</p>
+          <div class="list-meta"><span class="muted" style="font-size:10px">${esc(it.id)}</span></div>
+        </div>
+        <div class="list-actions">
+          <button class="mini-btn" type="button" data-lt-act="edit" data-id="${esc(it.id)}">编辑</button>
+          <button class="mini-btn" type="button" data-lt-act="toggle" data-id="${esc(it.id)}">${it.enabled === false ? '启用' : '停用'}</button>
+          <button class="mini-btn danger" type="button" data-lt-act="del" data-id="${esc(it.id)}">删除</button>
+        </div>
+      </div>`).join('');
+  }
+
+  async function ltLoad() {
+    const ck = ltKey();
+    LTS.chat_key = ck;
+    if (!ck) {
+      LTS.items = [];
+      ltRenderList();
+      ltRenderBlock('');
+      return;
+    }
+    try {
+      const d = await load('life_temp?chat_key=' + encodeURIComponent(ck));
+      if (!d) return;
+      if (d.ok === false) {
+        ltMsg(d.error || '读取失败', true);
+        LTS.items = [];
+        ltRenderList();
+        return;
+      }
+      LTS.items = d.items || [];
+      ltMsg('');
+      ltRenderList();
+      ltRenderBlock(d.block || '');
+    } catch (e) {
+      ltMsg('读取失败：' + (e.message || e), true);
+    }
+  }
+
+  function ltOpenForm(item) {
+    if (!ltKey()) { ltMsg('先选择或输入会话键', true); return; }
+    LTS.editing = item || null;
+    LTS.chat_key = ltKey();
+    $('#ltDoing').value = item ? (item.doing || '') : '';
+    $('#ltLabel').value = item ? (item.label || '') : '';
+    $('#ltPlace').value = item ? (item.place || '') : '';
+    $('#ltDate').value = item ? (item.date || '') : ltToday();
+    $('#ltStart').value = item ? (item.start || '') : '19:00';
+    $('#ltEnd').value = item ? (item.end || '') : '20:30';
+    $('#ltNote').value = item ? (item.note || '') : '';
+    $('#ltForm').hidden = false;
+    ltMsg('');
+  }
+
+  function ltCloseForm() {
+    $('#ltForm').hidden = true;
+    LTS.editing = null;
+  }
+
+  async function ltSave() {
+    const ck = ltKey();
+    if (!ck) { ltMsg('先选择或输入会话键', true); return; }
+    const doing = ($('#ltDoing').value || '').trim();
+    if (!doing) { ltMsg('「在做什么」不能为空', true); return; }
+    const item = {
+      id: LTS.editing ? LTS.editing.id : '',
+      doing,
+      label: ($('#ltLabel').value || '').trim(),
+      place: ($('#ltPlace').value || '').trim(),
+      date: ($('#ltDate').value || '').trim(),
+      start: ($('#ltStart').value || '').trim(),
+      end: ($('#ltEnd').value || '').trim(),
+      note: ($('#ltNote').value || '').trim(),
+    };
+    try {
+      const r = await postAction('life_temp', { chat_key: ck, item });
+      if (r && r.ok) {
+        ltCloseForm();
+        ltMsg('已保存');
+        ltLoad();
+      } else {
+        ltMsg('保存失败：' + ((r && r.error) || '未知错误'), true);
+      }
+    } catch (e) {
+      ltMsg('保存失败：' + (e.message || e), true);
+    }
+  }
+
+  async function ltInit() {
+    await ltLoadChatKeys();
+    await ltLoad();
+  }
+
+  document.addEventListener('click', async (ev) => {
+    if (ev.target.closest('#ltAddBtn')) { ltOpenForm(null); return; }
+    if (ev.target.closest('#ltCancel')) { ltCloseForm(); return; }
+    if (ev.target.closest('#ltSave')) { ltSave(); return; }
+    if (ev.target.closest('#ltLoadBtn')) { ltLoad(); return; }
+    if (ev.target.closest('#ltReloadBtn')) {
+      ltMsg('');
+      await ltLoadChatKeys();
+      ltLoad();
+      return;
+    }
+    const act = ev.target.closest('[data-lt-act]');
+    if (!act) return;
+    const ck = ltKey();
+    const id = act.dataset.id;
+    const kind = act.dataset.ltAct;
+    if (!ck) return;
+    if (kind === 'edit') {
+      const item = LTS.items.find((x) => x.id === id);
+      if (item) ltOpenForm(item);
+      return;
+    }
+    try {
+      if (kind === 'del') {
+        if (!confirm('删除这个临时事件？')) return;
+        await postAction('life_temp', { chat_key: ck, op: 'delete', id });
+      } else if (kind === 'toggle') {
+        await postAction('life_temp', { chat_key: ck, op: 'toggle', id });
+      }
+      ltLoad();
+    } catch (e) {
+      ltMsg('操作失败：' + (e.message || e), true);
+    }
+  });
+
+  document.addEventListener('change', (ev) => {
+    if (ev.target && ev.target.id === 'ltChatKey') ltLoad();
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && ev.target && ev.target.id === 'ltChatKey') {
+      ev.preventDefault();
+      ltLoad();
     }
   });
 
