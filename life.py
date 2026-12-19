@@ -2071,6 +2071,8 @@ class Engine:
             return {"ok": False, "skipped": "缺少日期"}
         if date_key < today:
             return {"ok": False, "skipped": "日期已经过去"}
+        if event.get("all_day"):
+            return {"ok": False, "skipped": "全天提醒不覆写具体时段"}
         cut = (now.hour * 60 + now.minute) if date_key == today else 0
         if cut >= 24 * 60:
             return {"ok": False, "skipped": "当天已结束"}

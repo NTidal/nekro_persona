@@ -8047,8 +8047,10 @@ goto('overview');
         <div class="list-copy">
           <strong>${esc(it.doing)}
             <span class="badge">${esc(it.date)}</span>
-            <span class="badge">${esc(it.start)}-${esc(it.end)}</span>
+            <span class="badge">${it.all_day ? '全天' : esc(it.start) + '-' + esc(it.end)}</span>
             ${it.kind ? `<span class="badge">${esc(({meal:'饭类',entertainment:'娱乐',other:'其他'})[it.kind] || it.kind)}</span>` : ''}
+            ${it.source ? `<span class="badge">${esc(({commitment:'约定',note:'笔记'})[it.source] || it.source)}</span>` : ''}
+            ${it.status === 'expired' ? `<span class="badge warn">已过期${it.expire_reason ? ' · ' + esc(it.expire_reason) : ''}</span>` : ''}
             ${it.enabled === false ? '<span class="badge warn">已停用</span>' : ''}</strong>
           <p>${esc(it.label || '')}${it.place ? ' · ' + esc(it.place) : ''}${it.note ? ' · ' + esc(it.note) : ''}</p>
           <div class="list-meta"><span class="muted" style="font-size:10px">${esc(it.id)}</span></div>

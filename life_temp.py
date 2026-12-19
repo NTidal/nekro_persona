@@ -115,14 +115,25 @@ def validate_item(raw: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
         datetime.strptime(day, "%Y-%m-%d")
     except ValueError:
         return None, "日期格式必须是 YYYY-MM-DD"
-    start, end = _hm(raw.get("start")), _hm(raw.get("end"))
-    if start is None or end is None:
-        return None, "时间格式必须是 HH:MM"
-    if end <= start:
-        return None, "结束时间必须晚于开始时间"
+    all_day = bool(raw.get("all_day"))
+    if all_day:
+        start, end = 0, 24 * 60
+    else:
+        start, end = _hm(raw.get("start")), _hm(raw.get("end"))
+        if start is None or end is None:
+            return None, "时间格式必须是 HH:MM"
+        if end <= start:
+            return None, "结束时间必须晚于开始时间"
     kind = str(raw.get("kind") or "").strip().lower()
     if kind not in ("meal", "entertainment", "other"):
         kind = ""
+    source = str(raw.get("source") or "").strip().lower()[:20]
+    if source not in ("", "commitment", "note"):
+        source = ""
+    source_id = str(raw.get("source_id") or "").strip()[:80]
+    status = str(raw.get("status") or "active").strip().lower()
+    if status not in ("active", "expired"):
+        status = "active"
     item = {
         "id": str(raw.get("id") or "").strip() or
               "lt_" + hashlib.sha1(
@@ -134,10 +145,17 @@ def validate_item(raw: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
         "end": _fmt(end),
         "start_min": start,
         "end_min": end,
+        "all_day": all_day,
         "doing": doing,
         "place": str(raw.get("place") or "").strip()[:40],
         "note": str(raw.get("note") or "").strip()[:80],
         "kind": kind,
+        "source": source,
+        "source_id": source_id,
+        "source_hash": str(raw.get("source_hash") or "").strip()[:64],
+        "status": status,
+        "expired_at": int(raw.get("expired_at") or 0),
+        "expire_reason": str(raw.get("expire_reason") or "").strip()[:80],
         "enabled": bool(raw.get("enabled", True)),
         "created_at": raw.get("created_at") or int(time.time()),
     }
@@ -148,7 +166,8 @@ def items_for_day(d: Dict[str, Any], day: Optional[date] = None) -> List[Dict[st
     """某天生效的临时事件（按开始时间排序）。day 默认今天。"""
     key = (day or date.today()).isoformat() if isinstance(day, date) else str(day or date.today().isoformat())
     out = [x for x in (d.get("items") or [])
-           if x.get("enabled", True) and str(x.get("date") or "") == key]
+           if x.get("enabled", True) and x.get("status", "active") == "active"
+           and str(x.get("date") or "") == key]
     out.sort(key=lambda x: int(x.get("start_min") or 0))
     return out
 
@@ -172,15 +191,23 @@ def render_block(items: List[Dict[str, Any]], now: Optional[datetime] = None) ->
     minute = now.hour * 60 + now.minute
     active = []
     upcoming = []
+    allday = []
     for x in items:
+        if x.get("all_day"):
+            allday.append(x)
+            continue
         st, en = int(x.get("start_min") or 0), int(x.get("end_min") or 0)
         if st <= minute < en:
             active.append(x)
         elif minute < st:
             upcoming.append(x)
-    if not active and not upcoming:
+    if not active and not upcoming and not allday:
         return ""
     lines = ["## 临时安排（临时变化，优先于上面的日常日程）"]
+    for x in allday:
+        place = f"，在{x['place']}" if x.get("place") else ""
+        note = f"（{x['note']}）" if x.get("note") else ""
+        lines.append(f"- 今天：{x.get('doing')}{place}{note}")
     for x in active:
         place = f"，在{x['place']}" if x.get("place") else ""
         note = f"（{x['note']}）" if x.get("note") else ""

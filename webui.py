@@ -3721,6 +3721,11 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
         chat_key = str(request.query_params.get("chat_key") or "").strip()
         if not chat_key:
             return {"ok": False, "error": "chat_key 必填（会话隔离：一次只能读写一个会话）"}
+        try:
+            from .plugin import _life_sync_channel as _lt_sync
+            await _lt_sync(chat_key)
+        except Exception:  # noqa: BLE001
+            pass
         d = _lt.load(plugin.get_plugin_data_dir(), chat_key)
         today = _lt.items_for_day(d)
         active = _lt.current_items(today)
@@ -3776,7 +3781,14 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
                     return {"ok": True, "enabled": x["enabled"], "chat_key": chat_key}
             return {"ok": False, "error": "没找到该条目"}
 
-        item, err = _lt.validate_item(body.get("item") or {})
+        raw_item = dict(body.get("item") or {})
+        existing = next((x for x in items if x.get("id") == raw_item.get("id")), None)
+        if existing is not None:
+            for _k in ("source", "source_id", "source_hash", "status",
+                       "expired_at", "expire_reason", "all_day", "created_at"):
+                if _k not in raw_item:
+                    raw_item[_k] = existing.get(_k)
+        item, err = _lt.validate_item(raw_item)
         if err:
             return {"ok": False, "error": err}
         replaced = False

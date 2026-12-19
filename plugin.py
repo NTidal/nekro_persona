@@ -1426,6 +1426,7 @@ from . import memory_log as persona_memlog  # noqa: E402  # 关系记忆存储
 from . import life as persona_life
 from . import life_fixed as persona_life_fixed
 from . import life_temp as persona_life_temp
+from . import life_bind as persona_life_bind
 from . import commitments as persona_commitments
 from . import longmem as persona_longmem  # noqa: E402  # 生活时间轴（日程/手感/梦）
 
@@ -1671,6 +1672,32 @@ async def _life_temp_rewrite(chat_key: str, event: dict) -> dict:
     except Exception as exc:  # noqa: BLE001
         plugin.logger.warning(f"[persona] 临时事件日程覆写异常: {exc!r}")
         return {"ok": False, "skipped": f"覆写异常: {exc}"}
+
+
+async def _life_sync_channel(chat_key: str) -> dict:
+    """把本频道的约定 / 频道笔记同步进本频道临时事件，并标记过期。"""
+    try:
+        data_dir = plugin.get_plugin_data_dir()
+        doc = await tier4.open_tier4()
+        notes = []
+        for e in doc.entries:
+            try:
+                if (getattr(e, "kind", "") == tier4.NOTE_KIND
+                        and getattr(e, "scope", "") == chat_key):
+                    notes.append(e.to_raw())
+            except Exception:  # noqa: BLE001
+                continue
+        cm = persona_commitments.load(data_dir)
+        info = persona_life_bind.sync_channel(data_dir, chat_key, notes, cm)
+        if info.get("changed"):
+            plugin.logger.info(
+                f"[persona] 临时日程同步: chat={chat_key} "
+                f"created={info.get('created')} updated={info.get('updated')} "
+                f"expired={info.get('expired')}")
+        return info
+    except Exception as exc:  # noqa: BLE001
+        plugin.logger.warning(f"[persona] 临时日程同步失败（忽略）: {exc}")
+        return {"changed": False}
 
 
 try:
@@ -4618,6 +4645,10 @@ async def persona_prompt(_ctx: schemas.AgentCtx) -> str:
             # 固定式：当天若有手工填入的周期区块，**不再使用生成日程**，
             # 只在"此刻落在某个区块内"时注入；没落在任何区块 → 不注入。
             # 临时事件（会话隔离）：本会话自己的事件 / 改写后的日程
+            try:
+                await _life_sync_channel(_ctx.chat_key)
+            except Exception:  # noqa: BLE001
+                pass
             _lt_data_dir = plugin.get_plugin_data_dir()
             _lt = persona_life_temp.load(_lt_data_dir, _ctx.chat_key)
             _lt_today = persona_life_temp.items_for_day(_lt)
@@ -4812,6 +4843,10 @@ async def persona_prompt(_ctx: schemas.AgentCtx) -> str:
                     if _cm_hint:
                         parts.append(_cm_hint)
                     plugin._commit_cache = _cm_data
+                    try:
+                        await _life_sync_channel(_ctx.chat_key)
+                    except Exception:  # noqa: BLE001
+                        pass
                 except Exception as _cm_exc:  # noqa: BLE001
                     plugin.logger.warning(f"[persona] 约定注入失败（忽略）: {_cm_exc}")
 
@@ -5595,6 +5630,10 @@ async def save_note(
             )
         return "本次未记录：笔记写入被拒绝。"
 
+    try:
+        await _life_sync_channel(_ctx.chat_key)
+    except Exception as _sync_exc:  # noqa: BLE001
+        plugin.logger.warning(f"[persona] 笔记联动临时日程失败（忽略）: {_sync_exc}")
     ttl = max(0, int(ttl_hours or 0))
     favor = max(0, min(100, int(min_favor or 0)))
     clean_title = _one_line(title, 40)
@@ -5633,6 +5672,10 @@ async def forget_note(_ctx: schemas.AgentCtx, title: str) -> str:
         ]
         titles = "、".join(n.title for n in notes[:12]) or "（当前没有笔记）"
         return f"本次未删除：没有找到匹配「{title}」的笔记。现有：{titles}"
+    try:
+        await _life_sync_channel(_ctx.chat_key)
+    except Exception as _sync_exc:  # noqa: BLE001
+        plugin.logger.warning(f"[persona] 笔记删除联动临时日程失败（忽略）: {_sync_exc}")
     return f"已忘掉笔记「{removed_title}」。"
 
 
@@ -5844,20 +5887,24 @@ async def manage_commitments(
     if act == "done":
         item = persona_commitments.set_status(d, id, "done", note)
         persona_commitments.save(data_dir, d)
+        await _life_sync_channel(_ctx.chat_key)
         return f"已了结：{item['text']}" if item else "没找到这条约定。"
     if act == "cancel":
         item = persona_commitments.set_status(d, id, "cancelled", note)
         persona_commitments.save(data_dir, d)
+        await _life_sync_channel(_ctx.chat_key)
         return f"已取消：{item['text']}" if item else "没找到这条约定。"
     if act == "revive":
         item = persona_commitments.set_status(d, id, "pending", "复活：" + (note or ""))
         if item:
             item["revive_count"] = int(item.get("revive_count") or 0) + 1
         persona_commitments.save(data_dir, d)
+        await _life_sync_channel(_ctx.chat_key)
         return f"已复活为待了结：{item['text']}" if item else "没找到这条约定。"
     if act == "reschedule":
         item = persona_commitments.reschedule(d, id, new_text=text, new_due=due or None)
         persona_commitments.save(data_dir, d)
+        await _life_sync_channel(_ctx.chat_key)
         return f"已改约：{item['text']}（约在 {item.get('due') or '未定'}）" if item else "没找到这条约定。"
     return "未知 action，请用 done / cancel / reschedule / revive / list。"
 
@@ -5918,9 +5965,15 @@ async def manage_life_temp(
         for x in items[-20:]:
             tail = f"，在{x.get('place')}" if x.get("place") else ""
             extra = f"（{x.get('note')}）" if x.get("note") else ""
+            if x.get("all_day"):
+                when = f"{x.get('date')} 全天"
+            else:
+                when = f"{x.get('date')} {x.get('start')}-{x.get('end')}"
+            flag = ""
+            if x.get("status") == "expired":
+                flag = " [已过期" + (f"：{x.get('expire_reason')}" if x.get("expire_reason") else "") + "]"
             out.append(
-                f"- {x.get('id')} · {x.get('date')} {x.get('start')}-{x.get('end')} · "
-                f"{x.get('doing')}{tail}{extra}")
+                f"- {x.get('id')} · {when} · {x.get('doing')}{tail}{extra}{flag}")
         return "本会话的临时事件：\n" + "\n".join(out)
     if act in ("cancel", "delete", "remove"):
         fid = str(id or "").strip()
