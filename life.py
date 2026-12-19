@@ -1310,6 +1310,37 @@ _MEAL_WINDOWS = (
     ("lunch", 10 * 60 + 30, 16 * 60),
     ("dinner", 16 * 60, 22 * 60 + 30),
 )
+_KIND_LABELS = {
+    "breakfast": "早饭", "lunch": "午饭", "dinner": "晚饭",
+    "meal": "用餐", "entertainment": "娱乐",
+}
+_ENTERTAIN_WORDS = (
+    "游戏", "开黑", "联机", "打本", "下本", "刷剧", "追剧", "看剧",
+    "刷视频", "看视频", "看番", "追番", "刷手机", "刷终端", "刷群",
+    "水聊", "吹水", "听歌", "唱歌", "逛街", "桌游", "打牌", "画画",
+    "漫画", "番剧", "发呆", "闲逛", "散步", "休息", "歇着", "放松",
+    "摸鱼", "玩",
+)
+_WORK_WORDS = (
+    "上课", "听课", "课间", "实验", "工作", "训练", "练习", "自习",
+    "写作业", "作业", "会议", "复习", "预习", "值班", "排练",
+)
+_SLEEP_WORDS = ("睡", "午睡", "小憩", "打个盹")
+
+
+def _activity_kind(text: str, start_min: Optional[int] = None) -> str:
+    """活动类别：breakfast/lunch/dinner/entertainment/work/sleep/空串。"""
+    meal = _meal_kind(text, start_min)
+    if meal:
+        return meal
+    t = str(text or "")
+    if any(w in t for w in _ENTERTAIN_WORDS):
+        return "entertainment"
+    if any(w in t for w in _WORK_WORDS):
+        return "work"
+    if any(w in t for w in _SLEEP_WORDS):
+        return "sleep"
+    return ""
 
 
 def _meal_kind(text: str, start_min: Optional[int] = None) -> str:
@@ -2081,19 +2112,49 @@ class Engine:
             return {"ok": False, "skipped": "触发时间之后没有未发生的日程"}
 
         ev_text = " ".join(str(event.get(k) or "") for k in ("label", "doing", "place", "note"))
-        ev_kind = _meal_kind(ev_text, es)
+        explicit_kind = str(event.get("kind") or "").strip().lower()
+        if explicit_kind == "entertainment":
+            ev_kind = "entertainment"
+        elif explicit_kind == "meal":
+            ev_kind = _meal_kind(ev_text, es) or "meal"
+        elif explicit_kind == "other":
+            ev_kind = ""
+        else:
+            ev_kind = _activity_kind(ev_text, es)
+
+        def _seg_kind(s: Segment) -> str:
+            return _activity_kind(f"{s.doing} {s.feel}", s.start)
+
         target: Optional[Segment] = None
-        if ev_kind:
-            cands = [s for s in future_orig
-                     if _meal_kind(f"{s.doing} {s.feel}", s.start) == ev_kind]
+        overlap_all = [s for s in future_orig if s.start < ee and s.end > es]
+        if ev_kind in ("breakfast", "lunch", "dinner", "meal"):
+            if ev_kind == "meal":
+                cands = [s for s in future_orig if _meal_kind(f"{s.doing} {s.feel}", s.start)]
+            else:
+                cands = [s for s in future_orig if _seg_kind(s) == ev_kind]
             if not cands:
                 return {"ok": False,
-                        "skipped": f"后续日程里没有同类事件（{_MEAL_LABELS.get(ev_kind, ev_kind)}）"}
+                        "skipped": f"后续日程里没有同类事件（{_KIND_LABELS.get(ev_kind, '用餐')}）"}
             target = min(cands, key=lambda s: abs(s.start - es))
+        elif ev_kind == "entertainment":
+            ent = [s for s in overlap_all if _seg_kind(s) == "entertainment"]
+            if ent:
+                target = max(ent, key=lambda s: min(s.end, ee) - max(s.start, es))
+            else:
+                # 空闲/休闲段兜底：重叠段里非工作/睡眠/用餐的，视为可顶替的休闲
+                rest = [s for s in overlap_all
+                        if _seg_kind(s) not in ("work", "sleep", "entertainment",
+                                                "breakfast", "lunch", "dinner", "meal")]
+                if rest:
+                    target = max(rest, key=lambda s: min(s.end, ee) - max(s.start, es))
+            if target is None:
+                if any(_seg_kind(s) in ("work", "sleep") for s in overlap_all):
+                    return {"ok": False,
+                            "skipped": "后续日程此时段是工作/上课/睡眠，没有可顶替的娱乐段"}
+                return {"ok": False, "skipped": "后续日程里没有可顶替的娱乐段"}
         else:
-            overlap = [s for s in future_orig if s.start < ee and s.end > es]
-            if overlap:
-                target = max(overlap, key=lambda s: min(s.end, ee) - max(s.start, es))
+            if overlap_all:
+                target = max(overlap_all, key=lambda s: min(s.end, ee) - max(s.start, es))
             elif future_orig:
                 target = min(future_orig, key=lambda s: abs(s.start - es))
 
@@ -2127,10 +2188,10 @@ class Engine:
             event_line,
             "",
         ]
-        if target is not None and ev_kind:
+        if target is not None and ev_kind in _KIND_LABELS:
             lines += [
                 "【同类事件顶替】",
-                f"原日程里的{_MEAL_LABELS.get(ev_kind, '同类安排')}"
+                f"原日程里的{_KIND_LABELS.get(ev_kind, '同类安排')}"
                 f"（{target.window} {target.doing}）要用上面的临时事件顶替，原段不要再保留。",
                 "",
             ]
@@ -2168,15 +2229,21 @@ class Engine:
             return {"ok": False, "skipped": "模型输出没有有效段落"}
         # 同类事件（早/午/晚饭）必须由临时事件顶替：模型若还保留了原同类事件的旧段，剔掉。
         # 只剔与原同类段时间重叠 ≥ 一半的段，避免误删「饭局散了」这类叙述段。
-        if ev_kind and target is not None:
+        if target is not None and ev_kind in _KIND_LABELS:
+            def _same_kind(seg: Segment) -> bool:
+                if ev_kind == "entertainment":
+                    return _activity_kind(f"{seg.doing} {seg.feel}", seg.start) == "entertainment"
+                if ev_kind == "meal":
+                    return bool(_meal_kind(f"{seg.doing} {seg.feel}", seg.start))
+                return _meal_kind(f"{seg.doing} {seg.feel}", seg.start) == ev_kind
+
             kept: List[Segment] = []
             for s in norm_fut:
                 ov = max(0, min(s.end, target.end) - max(s.start, target.start))
                 span = max(1, int(s.end) - int(s.start))
                 same_text = (s.doing == target.doing or
                              (target.doing[:20] and target.doing[:20] in s.doing))
-                if _meal_kind(f"{s.doing} {s.feel}", s.start) == ev_kind \
-                        and ov * 2 >= span and same_text:
+                if _same_kind(s) and ov * 2 >= span and same_text:
                     continue
                 kept.append(s)
             norm_fut = kept

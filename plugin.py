@@ -5868,7 +5868,8 @@ async def manage_commitments(
         "管理**本会话**的日程临时事件（一次性、只影响本会话的日程，比如突发的饭局邀请）。"
         "临时事件不会写进全局日程，其它会话看不到。\n"
         "action 取值：\n"
-        "- add：新增（doing 必填；date YYYY-MM-DD 可空=今天；start/end HH:MM；place/note/label 可空）\n"
+        "- add：新增（doing 必填；date YYYY-MM-DD 可空=今天；start/end HH:MM；"
+        "place/note/label/kind 可空；kind 可填 meal / entertainment / other 强制分类）\n"
         "- list：查看本会话全部临时事件\n"
         "- cancel：删除（id；可先 action=list 取 id）\n"
         "只有对方明确约了具体时间/安排且你答应了，才用 add；不要凭猜测新增。"
@@ -5885,6 +5886,7 @@ async def manage_life_temp(
     place: str = "",
     note: str = "",
     label: str = "",
+    kind: str = "",
 ) -> str:
     """管理本会话的日程临时事件（add / list / cancel）。
 
@@ -5898,6 +5900,7 @@ async def manage_life_temp(
         place (str): 地点（可空）
         note (str): 备注（可空）
         label (str): 名称（可空）
+        kind (str): 可选，meal / entertainment / other（强制分类；不填自动识别）
 
     Returns:
         str: 操作结果说明。
@@ -5939,6 +5942,7 @@ async def manage_life_temp(
         item, err = persona_life_temp.validate_item({
             "label": label, "date": date, "start": start, "end": end,
             "doing": doing, "place": place, "note": note, "enabled": True,
+            "kind": kind,
         })
         if err:
             return f"临时事件校验失败：{err}"

@@ -120,6 +120,9 @@ def validate_item(raw: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
         return None, "时间格式必须是 HH:MM"
     if end <= start:
         return None, "结束时间必须晚于开始时间"
+    kind = str(raw.get("kind") or "").strip().lower()
+    if kind not in ("meal", "entertainment", "other"):
+        kind = ""
     item = {
         "id": str(raw.get("id") or "").strip() or
               "lt_" + hashlib.sha1(
@@ -134,6 +137,7 @@ def validate_item(raw: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
         "doing": doing,
         "place": str(raw.get("place") or "").strip()[:40],
         "note": str(raw.get("note") or "").strip()[:80],
+        "kind": kind,
         "enabled": bool(raw.get("enabled", True)),
         "created_at": raw.get("created_at") or int(time.time()),
     }

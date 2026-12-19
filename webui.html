@@ -2584,6 +2584,12 @@ body.is-scrolling .dialog-foot {
                 <input class="field" id="ltDoing" placeholder="在做什么（必填，如：赴约吃饭）">
                 <input class="field" id="ltLabel" placeholder="名称（可空）">
                 <input class="field" id="ltPlace" placeholder="地点（可空）">
+                <select class="field" id="ltKind" style="max-width:140px">
+                  <option value="">自动分类</option>
+                  <option value="meal">饭类</option>
+                  <option value="entertainment">娱乐</option>
+                  <option value="other">其他</option>
+                </select>
                 <input class="field" id="ltDate" placeholder="日期 2026-12-20" style="max-width:150px">
                 <input class="field" id="ltStart" placeholder="开始 19:00" style="max-width:130px">
                 <input class="field" id="ltEnd" placeholder="结束 20:30" style="max-width:130px">
@@ -8042,6 +8048,7 @@ goto('overview');
           <strong>${esc(it.doing)}
             <span class="badge">${esc(it.date)}</span>
             <span class="badge">${esc(it.start)}-${esc(it.end)}</span>
+            ${it.kind ? `<span class="badge">${esc(({meal:'饭类',entertainment:'娱乐',other:'其他'})[it.kind] || it.kind)}</span>` : ''}
             ${it.enabled === false ? '<span class="badge warn">已停用</span>' : ''}</strong>
           <p>${esc(it.label || '')}${it.place ? ' · ' + esc(it.place) : ''}${it.note ? ' · ' + esc(it.note) : ''}</p>
           <div class="list-meta"><span class="muted" style="font-size:10px">${esc(it.id)}</span></div>
@@ -8094,6 +8101,7 @@ goto('overview');
     $('#ltStart').value = item ? (item.start || '') : '19:00';
     $('#ltEnd').value = item ? (item.end || '') : '20:30';
     $('#ltNote').value = item ? (item.note || '') : '';
+    $('#ltKind').value = item ? (item.kind || '') : '';
     $('#ltForm').hidden = false;
     ltMsg('');
   }
@@ -8117,6 +8125,7 @@ goto('overview');
       start: ($('#ltStart').value || '').trim(),
       end: ($('#ltEnd').value || '').trim(),
       note: ($('#ltNote').value || '').trim(),
+      kind: ($('#ltKind')?.value || '').trim(),
     };
     try {
       const r = await postAction('life_temp', { chat_key: ck, item });
