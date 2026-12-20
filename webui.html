@@ -2354,6 +2354,9 @@ body.is-scrolling .dialog-foot {
 .lm-hint.err {
   color: var(--danger, #c0392b);
 }
+.lm-hint:empty {
+  display: none;
+}
 .lm-block {
   border: 1px solid color-mix(in srgb, var(--border, #d1d5db) 70%, transparent);
   border-radius: 9px;
@@ -2377,6 +2380,9 @@ body.is-scrolling .dialog-foot {
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 8px;
   margin-top: 10px;
+}
+.lt-grid {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
 }
 
 </style>
@@ -2615,22 +2621,26 @@ body.is-scrolling .dialog-foot {
               <div id="ltOverride" class="list-stack" style="margin-top:8px"></div>
             </details>
             <div id="ltForm" hidden>
-              <div class="fx-grid">
+              <div class="fx-grid lt-grid">
                 <input class="field" id="ltDoing" placeholder="在做什么（必填，如：赴约吃饭）">
                 <input class="field" id="ltLabel" placeholder="名称（可空）">
                 <input class="field" id="ltPlace" placeholder="地点（可空）">
-                <select class="field" id="ltKind" style="max-width:140px">
+                <select class="field" id="ltKind">
                   <option value="">自动分类</option>
                   <option value="meal">饭类</option>
                   <option value="entertainment">娱乐</option>
                   <option value="other">其他</option>
                 </select>
+              </div>
+              <div class="fx-grid lt-grid">
                 <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#6b7280)">
                   <input type="checkbox" id="ltAllDay"> 全天
                 </label>
-                <input class="field" id="ltDate" placeholder="日期 2026-12-20" style="max-width:150px">
-                <input class="field" id="ltStart" placeholder="开始 19:00" style="max-width:130px">
-                <input class="field" id="ltEnd" placeholder="结束 20:30" style="max-width:130px">
+                <input class="field" id="ltDate" placeholder="日期 2026-12-20">
+                <input class="field" id="ltStart" placeholder="开始 19:00">
+                <input class="field" id="ltEnd" placeholder="结束 20:30">
+              </div>
+              <div class="fx-grid lt-grid">
                 <input class="field" id="ltNote" placeholder="备注（可空）">
               </div>
               <div class="head-actions" style="margin-top:10px">
