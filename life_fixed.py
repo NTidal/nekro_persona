@@ -1,7 +1,7 @@
 """固定式日程：人工填入的周期性区块。
 
 语义（按需求）：
-- 某天只要有固定区块，**这一天不再自动生成**日程，也不补齐空白；
+- 某天只要有启用的固定区块，**这一天不再使用自动日程注入**，也不补齐空白；
 - 注入只覆盖"此刻落在某个区块内"的情况，没落在任何区块 → 不注入；
 - 多个区块之间**不互相覆盖**：时间重叠就都保留、都进注入。
 
@@ -18,10 +18,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import threading
 import time
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+
+# 路由层用它包裹 read-modify-write（load/load_strict → 修改 → save），避免并发写丢更新。
+WRITE_LOCK = threading.RLock()
+
+_TIME_RE = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
+_END_TIME_RE = re.compile(r"24:00|(?:[01]\d|2[0-3]):[0-5]\d")
+_ID_RE = re.compile(r"fx_[0-9a-f]{8}")
 
 
 def path(data_dir: Path) -> Path:
@@ -41,7 +51,40 @@ def load(data_dir: Path) -> Dict[str, Any]:
     return d
 
 
+def load_strict(data_dir: Path) -> Dict[str, Any]:
+    """严格读取固定日程：损坏时抛 ValueError，供 WebUI fail closed。
+
+    - 文件不存在 → 空文档 ``{"version": 1, "items": []}``；
+    - 文件存在但读取失败 / JSON 非法 / root 不是对象 / items 不是对象数组
+      → 抛 ValueError（不再静默回退为空文档，避免把损坏数据覆盖写回）。
+    """
+    p = path(data_dir)
+    try:
+        raw = p.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {"version": 1, "items": []}
+    except Exception as exc:  # noqa: BLE001
+        raise ValueError(f"固定日程读取失败: {exc}") from exc
+    try:
+        d = json.loads(raw)
+    except Exception as exc:  # noqa: BLE001
+        raise ValueError(f"固定日程 JSON 非法: {exc}") from exc
+    if not isinstance(d, dict):
+        raise ValueError("固定日程根节点必须是对象")
+    items = d.get("items", [])
+    if not isinstance(items, list) or any(not isinstance(x, dict) for x in items):
+        raise ValueError("固定日程 items 必须是对象数组")
+    d.setdefault("version", 1)
+    d["items"] = items
+    return d
+
+
 def save(data_dir: Path, d: Dict[str, Any]) -> bool:
+    # 最后一道 fail-closed：即使调用方忘了先走 load_strict，也不能拿空文档覆盖坏文件。
+    try:
+        load_strict(data_dir)
+    except ValueError:
+        return False
     try:
         p = path(data_dir)
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -53,21 +96,29 @@ def save(data_dir: Path, d: Dict[str, Any]) -> bool:
         return False
 
 
-def _hm(text: str) -> Optional[int]:
-    """'09:30' → 570 分钟；非法返回 None。"""
-    try:
-        h, m = str(text).strip().split(":")[:2]
-        h, m = int(h), int(m)
-        if 0 <= h <= 24 and 0 <= m <= 59:
-            return h * 60 + m
-    except Exception:  # noqa: BLE001
-        pass
-    return None
+def _hm(text: Any, allow_end: bool = False) -> Optional[int]:
+    """严格 'HH:MM' → 分钟；非法返回 None。
+
+    仅接受两位小时/两位分钟（00:00–23:59）。``allow_end=True`` 时额外允许
+    '24:00' 作为结束边界（不接受 24:01 等其它 24:xx）。
+    """
+    if not isinstance(text, str):
+        return None
+    pattern = _END_TIME_RE if allow_end else _TIME_RE
+    if pattern.fullmatch(text) is None:
+        return None
+    h, m = text.split(":")
+    return int(h) * 60 + int(m)
 
 
 def _fmt(minute: int) -> str:
     minute = max(0, min(24 * 60, int(minute)))
     return f"{minute // 60:02d}:{minute % 60:02d}"
+
+
+def valid_id(value: Any) -> bool:
+    """固定区块 id 只接受 'fx_' + 8 位小写十六进制，或空串（表示新建）。"""
+    return isinstance(value, str) and (value == "" or _ID_RE.fullmatch(value) is not None)
 
 
 def validate_item(raw: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
@@ -78,7 +129,8 @@ def validate_item(raw: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
     doing = str(raw.get("doing") or "").strip()[:120]
     if not doing:
         return None, "「在做什么」不能为空"
-    start, end = _hm(raw.get("start")), _hm(raw.get("end"))
+    start = _hm(raw.get("start"))
+    end = _hm(raw.get("end"), allow_end=True)
     if start is None or end is None:
         return None, "时间格式必须是 HH:MM"
     if end <= start:

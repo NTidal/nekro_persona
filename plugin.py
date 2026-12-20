@@ -73,7 +73,7 @@ plugin = NekroPlugin(
     name="人格记忆",
     module_name="nekro_persona",
     description="三档背景记忆（常驻身份 / 按需往事 / 世界知识）+ 好感度解锁门控 + tier4 生长层（身份锚点 / 频道笔记）+ 种子/生长导出分离",
-    version="2.9.0",
+    version="2.9.1",
     author="NTidal",
     url="https://github.com/NTidal/nekro_persona",
     i18n_name=i18n.i18n_text(
@@ -1686,8 +1686,11 @@ async def _life_temp_rewrite(chat_key: str, event: dict) -> dict:
     date_key = str(event.get("date") or "").strip()
     if not date_key:
         return {"ok": False, "skipped": "缺少日期"}
-    if not event.get("enabled", True) or str(event.get("status") or "active") != "active":
+    if (not persona_life_temp.parse_bool(event.get("enabled", True), default=True)
+            or str(event.get("status") or "active") != "active"):
         return {"ok": False, "skipped": "事件未启用或已过期"}
+    # 触发时的事件快照：异步改写期间事件若被编辑/禁用/删除，条件写会拒绝落盘。
+    event_snap = persona_life_temp.event_snapshot(event)
     try:
         data_dir = plugin.get_plugin_data_dir()
         # 固定式日程日：该天不使用自动生成日程，覆写自动日程没有意义
@@ -1711,15 +1714,37 @@ async def _life_temp_rewrite(chat_key: str, event: dict) -> dict:
         if info.get("ok") and plan is not None:
             meta = {
                 "event_id": str(event.get("id") or ""),
+                "event_snapshot": event_snap,
                 "trigger_minute": info.get("trigger_minute"),
                 "target": info.get("target") or "",
                 "ev_kind": info.get("ev_kind") or "",
                 "at": int(time.time()),
             }
-            ok = persona_life_temp.set_override_plan(
-                data_dir, chat_key, date_key, plan.to_json(), meta=meta)
+            ok = persona_life_temp.set_override_plan_if_current(
+                data_dir, chat_key, date_key, event, plan.to_json(), meta=meta)
             if not ok:
-                return {"ok": False, "skipped": "覆写结果保存失败"}
+                # 区分「事件在异步改写期间变了」与「条件满足但落盘失败」
+                reason = "覆写结果保存失败"
+                try:
+                    cur = persona_life_temp.load_strict(data_dir, chat_key)
+                    cur_ev = next(
+                        (x for x in (cur.get("items") or [])
+                         if isinstance(x, dict)
+                         and str(x.get("id") or "") == str(event.get("id") or "")), None)
+                    still_current = (
+                        isinstance(cur_ev, dict)
+                        and persona_life_temp.event_snapshot(cur_ev) == event_snap
+                        and str(cur_ev.get("status") or "active") == "active"
+                        and persona_life_temp.parse_bool(
+                            cur_ev.get("enabled", True), default=True)
+                        and not persona_life_temp.parse_bool(
+                            cur_ev.get("all_day"), default=False)
+                        and str(cur_ev.get("date") or "").strip() == date_key)
+                except Exception:  # noqa: BLE001
+                    still_current = False
+                if not still_current:
+                    reason = "事件已变化，丢弃过期覆写"
+                return {"ok": False, "skipped": reason}
             plugin.logger.info(
                 f"[persona] 临时事件改写日程: chat={chat_key} date={date_key} "
                 f"trigger={info.get('trigger_minute')} target={info.get('target')}")
@@ -6158,21 +6183,27 @@ async def manage_life_temp(
         fid = str(id or "").strip()
         if not fid:
             return "请提供临时事件 id（可先 action=list 查看）。"
-        items = d.get("items") or []
-        removed = [x for x in items if x.get("id") == fid]
-        keep = [x for x in items if x.get("id") != fid]
-        if len(keep) == len(items):
-            return "没找到这条临时事件。"
-        if any(x.get("source") for x in removed):
-            return ("这条临时事件来自约定/频道笔记同步，不能在这里删除；"
-                    "请去对应的约定或频道笔记里处理。")
-        d["items"] = keep
-        persona_life_temp.save(data_dir, _ctx.chat_key, d)
-        if removed:
-            day = str(removed[0].get("date") or "").strip()
-            if day:
-                persona_life_temp.clear_override_plan(data_dir, _ctx.chat_key, day)
-        return f"已删除临时事件 {fid}。"
+        try:
+            with persona_life_temp.WRITE_LOCK:
+                d = persona_life_temp.load_strict(data_dir, _ctx.chat_key)
+                items = d.get("items") or []
+                removed = [x for x in items if x.get("id") == fid]
+                keep = [x for x in items if x.get("id") != fid]
+                if len(keep) == len(items):
+                    return "没找到这条临时事件。"
+                if any(x.get("source") for x in removed):
+                    return ("这条临时事件来自约定/频道笔记同步，不能在这里删除；"
+                            "请去对应的约定或频道笔记里处理。")
+                d["items"] = keep
+                day = str(removed[0].get("date") or "").strip()
+                if day:
+                    # 只失效属于被删事件的 override，不能误删同日其他事件的覆写。
+                    persona_life_temp.drop_override_if_event(d, day, [fid])
+                if not persona_life_temp.save(data_dir, _ctx.chat_key, d):
+                    return "临时事件保存失败。"
+                return f"已删除临时事件 {fid}。"
+        except ValueError as exc:
+            return f"临时事件读取失败：{exc}"
     if act in ("check", "add", "save", "new"):
         item, err = persona_life_temp.validate_item({
             "label": label, "date": date, "start": start, "end": end,
@@ -6187,10 +6218,14 @@ async def manage_life_temp(
         if str(ev.get("decision") or "accept") != "accept":
             return _life_temp_eval_text(ev)
         # 评估期间可能有 sync/WebUI 写入：保存前重新读一次，避免用旧 d 覆盖
-        d = persona_life_temp.load(data_dir, _ctx.chat_key)
-        d.setdefault("items", []).append(item)
-        if not persona_life_temp.save(data_dir, _ctx.chat_key, d):
-            return "临时事件保存失败。"
+        try:
+            with persona_life_temp.WRITE_LOCK:
+                d = persona_life_temp.load_strict(data_dir, _ctx.chat_key)
+                d.setdefault("items", []).append(item)
+                if not persona_life_temp.save(data_dir, _ctx.chat_key, d):
+                    return "临时事件保存失败。"
+        except ValueError as exc:
+            return f"临时事件读取失败：{exc}"
         tail = f"，在{item['place']}" if item.get("place") else ""
         msg = (f"已记下临时事件 {item['id']}：{item['date']} "
                f"{item['start']}-{item['end']} {item['doing']}{tail}（仅本会话）")

@@ -2563,7 +2563,7 @@ body.is-scrolling .dialog-foot {
           <div class="card-head">
             <div>
               <h2 class="card-title">固定式日程</h2>
-              <p class="card-sub">人工填入的周期区块。某天只要填了区块，这天就不再自动生成日程；只在区块时间内注入，没填的时段不注入。</p>
+              <p class="card-sub">人工填入的周期区块。某天只要有启用的区块，这天就不再使用自动日程注入；只在区块时间内注入，没填的时段不注入。</p>
             </div>
             <div class="head-actions">
               <button class="btn sm primary" type="button" id="fxAddBtn">新增区块</button>
@@ -2571,6 +2571,7 @@ body.is-scrolling .dialog-foot {
           </div>
           <div class="card-body">
             <div class="list-stack" id="fxList"></div>
+            <div class="lm-hint" id="fxMsg" role="status" aria-live="polite"></div>
             <div id="fxForm" hidden>
               <div class="fx-grid">
                 <input class="field" id="fxDoing" placeholder="在做什么（必填，如：上共鸣理论课）">
@@ -2578,13 +2579,12 @@ body.is-scrolling .dialog-foot {
                 <input class="field" id="fxPlace" placeholder="地点（可空）">
                 <input class="field" id="fxStart" placeholder="开始 09:00" style="max-width:130px">
                 <input class="field" id="fxEnd" placeholder="结束 11:30" style="max-width:130px">
-                <input class="field" id="fxMood" type="number" placeholder="心情 -40~40" style="max-width:140px">
+                <input class="field" id="fxMood" type="number" min="-40" max="40" step="1" placeholder="心情 -40~40" style="max-width:140px">
               </div>
               <div class="fx-week" id="fxWeek"></div>
               <div class="head-actions" style="margin-top:10px">
                 <button class="btn sm primary" type="button" id="fxSave">保存</button>
                 <button class="btn sm" type="button" id="fxCancel">取消</button>
-                <span class="lm-hint" id="fxMsg"></span>
               </div>
             </div>
           </div>
@@ -2610,14 +2610,18 @@ body.is-scrolling .dialog-foot {
               </div>
               <button class="btn sm" type="button" id="ltLoadBtn">加载</button>
             </div>
-            <div class="lm-hint" id="ltMsg" style="margin:6px 0 10px"></div>
+            <div class="lm-hint" id="ltMsg" style="margin:6px 0 10px" role="status" aria-live="polite"></div>
             <div class="list-stack" id="ltList"></div>
             <details class="lm-block" style="margin-top:10px">
               <summary>本会话当前临时安排注入块</summary>
               <pre id="ltBlock"></pre>
             </details>
+            <div class="head-actions" style="margin-top:10px">
+              <input class="field" id="ltOverrideDate" type="date" aria-label="查看哪一天的会话覆写" style="max-width:180px">
+              <button class="btn sm" type="button" id="ltOverrideDateLoad">查看覆写日期</button>
+            </div>
             <details class="lm-block" id="ltOverrideBox" hidden style="margin-top:10px">
-              <summary>本会话覆写后的今日日程</summary>
+              <summary id="ltOverrideSummary">本会话覆写后的日程</summary>
               <div id="ltOverride" class="list-stack" style="margin-top:8px"></div>
             </details>
             <div id="ltForm" hidden>
@@ -2653,7 +2657,7 @@ body.is-scrolling .dialog-foot {
       <div class="card">
         <div class="card-head">
           <div>
-            <h2 class="card-title">时间轴</h2>
+            <h2 class="card-title">全局自动时间轴</h2>
             <div class="card-subtitle" id="lifeTimelineHint">按段看在做什么</div>
           </div>
         </div>
@@ -2697,8 +2701,8 @@ body.is-scrolling .dialog-foot {
       <div class="card">
         <div class="card-head">
           <div>
-            <h2 class="card-title">注入块</h2>
-            <div class="card-subtitle">每轮实际拿到的那一段（原样）</div>
+            <h2 class="card-title">全局自动日程注入预览</h2>
+            <div class="card-subtitle">未应用固定式日程与指定会话的临时覆写；实际注入以各会话生效结果为准</div>
           </div>
         </div>
         <div class="card-body"><pre class="life-block" id="lifeBlock"></pre></div>
@@ -3841,13 +3845,16 @@ async function load(path, mockFn) {
 
 /* 维护 / 实验类 POST：不做演示模式本地模拟，但 401 时同样给密钥引导。
    原先这三处直接调 api()，未配密钥的用户只会看到一句「HTTP 401」。 */
-async function postAction(path, body) {
+async function postAction(path, body, { onSuccess } = {}) {
   try {
-    return await api(path, { method: 'POST', body: body === undefined ? {} : body });
+    const result = await api(path, { method: 'POST', body: body === undefined ? {} : body });
+    // 401 重放必须连业务成功回调一起重放，不能只重发裸 POST 后把表单留在新增状态。
+    if (onSuccess && (!result || result.ok !== false)) await onSuccess(result);
+    return result;
   } catch (e) {
     if (e.status === 401) {
       if (_authReplaying) throw e;
-      _setAuthPending(() => postAction(path, body), path, true);
+      _setAuthPending(() => postAction(path, body, { onSuccess }), path, true);
       openKeyDialog(e.message);
       toast(e.message || '需要访问密钥：本次操作没有执行', 'warning', 5200);
       return null;
@@ -4189,11 +4196,18 @@ const LIFE_PACK_FIELDS = [
 ];
 
 async function loadLifePack() {
+  const seq = (state.lifePackSeq || 0) + 1;
+  state.lifePackSeq = seq;
   let pack;
   try {
-    pack = await load('life_pack');
-    if (!pack) return;
+    pack = await load('life_pack', () => null);
+    if (seq !== state.lifePackSeq) return;
+    if (!pack) {
+      $('#lifePack').innerHTML = '<div class="empty-inline">读取失败：网络或密钥问题，请稍后重试</div>';
+      return;
+    }
   } catch (e) {
+    if (seq !== state.lifePackSeq) return;
     $('#lifePack').innerHTML = `<div class="empty-inline">读取失败：${esc(e.message || '未知错误')}</div>`;
     return;
   }
@@ -4253,6 +4267,7 @@ function renderLifePersona(pp) {
 }
 
 async function saveLifePack() {
+  state.lifePackSeq = (state.lifePackSeq || 0) + 1;  // 保存期间到达的旧响应不得覆盖已保存表单
   const body = {};
   $$('#lifePack [data-life-field]').forEach((el) => {
     const key = el.dataset.lifeField;
@@ -4263,10 +4278,16 @@ async function saveLifePack() {
   const old = btn.textContent;
   btn.textContent = '保存中…';
   try {
-    const res = await postAction('life_pack', body);
+    const res = await postAction('life_pack', body, { onSuccess: async (saved) => {
+      renderLifePack({
+        ...(saved.pack || {}),
+        path: saved.path || '',
+        persona_pack: saved.persona_pack || {},
+      });
+      setDirty(false);
+      toast('抽词配置已保存（下次生成生效）', 'success', 2200);
+    } });
     if (!res) return;                                  // 401：已弹密钥框并登记重放
-    renderLifePack(res.pack || {});
-    toast('抽词配置已保存（下次生成生效）', 'success', 2200);
   } catch (e) {
     _actionError(e, '保存抽词配置');
   } finally {
@@ -4380,19 +4401,26 @@ document.addEventListener('visibilitychange', () => {
 });
 
 async function loadLife() {
+  const seq = (state.lifeSeq || 0) + 1;
+  state.lifeSeq = seq;
   let data;
   try {
     // 走 load()：401 自动弹密钥框并登记重放；403/业务错误给 toast
-    data = await load('life_state');
-    if (!data) return;
+    data = await load('life_state', () => null);
+    if (seq !== state.lifeSeq) return;
+    if (!data) {
+      $('#lifeTimeline').innerHTML = '<div class="empty-inline">读取失败：网络或密钥问题，请稍后重试</div>';
+      return;
+    }
   } catch (e) {
+      if (seq !== state.lifeSeq) return;
       $('#lifeTimeline').innerHTML = `<div class="empty-inline">读取失败：${esc(e.message || '未知错误')}</div>`;
     $('#lifePack').innerHTML = `<div class="empty-inline">读取失败：${esc(e.message || '未知错误')}</div>`;
     return;
   }
   state.lifeCache = data;
   renderLife(data);
-  if (data && data.enabled) await loadLifePack();
+  if (data && data.enabled && seq === state.lifeSeq) await loadLifePack();
 }
 
 function renderLife(d) {
@@ -4502,10 +4530,10 @@ const LOADERS = {
   preview: loadPreview, cards: loadCards, memo: loadMemo, anchor: loadAnchor, memlog: loadMemlog,
   trash: loadTrash, transfer: loadTransfer, settings: loadSettings,
 };
-/* 未保存表单跟踪：规则页 / 运行参数页改动会置脏，切页前确认。
+/* 未保存表单跟踪：规则页 / 运行参数页 / 日程抽词配置改动会置脏，切页前确认。
    README 曾宣称「脏值快照进前端 state、重绘后自动回写」——那个功能并不存在，
    现在至少做到「不静默丢」：顶栏亮「未保存」+ 离开时确认。 */
-const DIRTY_PAGES = ['rules', 'settings'];
+const DIRTY_PAGES = ['rules', 'settings', 'life'];
 state.dirty = false;
 
 function setDirty(on, page) {
@@ -4534,6 +4562,25 @@ window.addEventListener('beforeunload', (e) => {
   page.addEventListener('change', mark);
 });
 
+// 抽词表单由 JS 动态重绘，用事件委托跟踪真实编辑；聊天键和列表按钮不应误置脏。
+['input', 'change'].forEach((eventName) => {
+  $('#page-life').addEventListener(eventName, (e) => {
+    if (e.target && e.target.matches('[data-life-field]')) setDirty(true, 'life');
+  });
+});
+
+async function confirmLifePackDiscard(action = '刷新') {
+  if (!state.dirty || state.dirtyPage !== 'life') return true;
+  const ok = await confirmAction({
+    title: '抽词配置尚未保存',
+    message: `${action}会丢弃抽词配置的未保存修改，确定继续吗？`,
+    okText: '放弃修改并继续',
+    cancelText: '留下继续编辑',
+  });
+  if (ok) setDirty(false);
+  return ok;
+}
+
 async function goto(tab, opts = {}) {
   if (!PAGES.includes(tab)) return false;
   // ⚠️ 守卫必须覆盖**同页刷新**：顶栏「刷新当前页」走的也是 goto(state.tab)，
@@ -4542,7 +4589,7 @@ async function goto(tab, opts = {}) {
   const dirtyPage = state.dirty ? (state.dirtyPage || state.tab) : '';
   if (dirtyPage && DIRTY_PAGES.includes(dirtyPage)) {
     const leaving = tab !== state.tab;
-    const pageLabel = dirtyPage === 'rules' ? '规则与门控' : '运行参数';
+    const pageLabel = ({ rules: '规则与门控', settings: '运行参数', life: '日程抽词配置' })[dirtyPage] || '当前';
     const ok = await confirmAction({
       title: '有未保存的修改',
       message: leaving
@@ -4578,8 +4625,10 @@ document.addEventListener('click', (e) => {
 });
 $('#lifeRefreshBtn').addEventListener('click', async () => {
   if (state.tab !== 'life') return;
+  if (!await confirmLifePackDiscard('刷新日程')) return;
   toast('正在刷新日程…', 'info', 1200);
   await loadLife();
+  await fxLoad();
   await ltLoadChatKeys();
   await ltLoad();
 });
@@ -4607,6 +4656,10 @@ $('#lifeRebuildBtn').addEventListener('click', rebuildLife);
 $('#lifePackSave').addEventListener('click', saveLifePack);
 
 async function redrawLifePersona() {
+  if (state.dirty && state.dirtyPage === 'life') {
+    toast('请先保存抽词配置，或点“重载”放弃修改后再重抽', 'warning', 3600);
+    return;
+  }
   const btn = $('#lifePersonaRedraw');
   btn.disabled = true;
   const old = btn.textContent;
@@ -4625,8 +4678,9 @@ async function redrawLifePersona() {
 }
 $('#lifePersonaRedraw').addEventListener('click', redrawLifePersona);
 $('#lifePackReload').addEventListener('click', async () => {
-  toast('已从 life.json 重载', 'info', 1600);
+  if (!await confirmLifePackDiscard('重载抽词配置')) return;
   await loadLifePack();
+  toast('已从 life.json 重载', 'info', 1600);
 });
 
 $('#refreshBtn').addEventListener('click', async () => {
@@ -4685,12 +4739,13 @@ $('#keyDlgFoot').addEventListener('click', async (e) => {
   const inp = $('#keyInput');
   state.key = (inp ? inp.value : '').trim();
   try { localStorage.setItem('np_key', state.key); } catch (err) {}
-  closeKeyDialog();
   const job = _takeAuthPending();
   const reload = LOADERS[state.tab] || (() => {});
-  if (!job) { toast('密钥已保存', 'success', 1600); reload(); return; }
+  if (!job) { closeKeyDialog(); toast('密钥已保存', 'success', 1600); reload(); return; }
   // 「保存并重试」现在名副其实：真的把触发 401 的那次调用再跑一遍
   btn.disabled = true;
+  const oldText = btn.textContent;
+  btn.textContent = '正在重试…';
   _authReplaying = true;
   try {
     await job.run();
@@ -4703,6 +4758,9 @@ $('#keyDlgFoot').addEventListener('click', async (e) => {
     }
   } finally {
     _authReplaying = false;
+    btn.disabled = false;
+    btn.textContent = oldText;
+    closeKeyDialog();
   }
   reload();                       // 无论成败都刷一次当前页，避免界面停在中途状态
 });
@@ -7892,7 +7950,10 @@ goto('overview');
 
 
   /* ---------------- 固定式日程 ---------------- */
-  const FXS = { items: [], editing: null, week: new Set() };
+  const FXS = {
+    items: [], editing: null, week: new Set(),
+    saving: false, acting: false, reqSeq: 0, formSeq: 0,
+  };
   const FX_WEEK = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
   function fxMsg(t, err) {
@@ -7910,6 +7971,8 @@ goto('overview');
   }
 
   function fxOpenForm(item) {
+    if (FXS.saving || FXS.acting) return;
+    FXS.formSeq += 1;
     FXS.editing = item || null;
     FXS.week = new Set(item ? (item.weekdays || []) : []);
     $('#fxDoing').value = item ? (item.doing || '') : '';
@@ -7924,71 +7987,112 @@ goto('overview');
   }
 
   function fxCloseForm() {
+    FXS.formSeq += 1;
     $('#fxForm').hidden = true;
     FXS.editing = null;
   }
 
-  async function fxLoad() {
+  async function fxLoad(opts = {}) {
+    const keepMsg = !!opts.keepMsg;
+    const seq = ++FXS.reqSeq;
     try {
-      const d = await load('life_fixed');
+      const d = await load('life_fixed', () => null);
+      if (seq !== FXS.reqSeq) return;
+      if (!d || d.ok === false) {
+        const msg = (d && d.error) || '读取失败（网络或密钥问题，请稍后重试）';
+        FXS.items = [];
+        $('#fxList').innerHTML = `<div class="empty-inline">${esc(msg)}</div>`;
+        fxMsg(msg, true);
+        return;
+      }
       FXS.items = d.items || [];
       const list = $('#fxList');
       if (!list) return;
+      if (!keepMsg) fxMsg('');
       if (!FXS.items.length) {
-        list.innerHTML = '<div class="empty-inline">还没有固定区块。填了区块的日期不再自动生成日程。</div>';
+        list.innerHTML = '<div class="empty-inline">还没有固定区块。启用区块的日期不再使用自动日程注入。</div>';
         return;
       }
       list.innerHTML = FXS.items.map((it) => {
         const wd = (it.weekdays || []).map((i) => FX_WEEK[i]).join('、');
-        return `<div class="list-item" data-fx-id="${it.id}">
+        return `<div class="list-item" data-fx-id="${esc(it.id)}">
           <div class="list-copy">
             <strong>${esc(it.doing)}
-              <span class="badge">${it.start}-${it.end}</span>
-              <span class="badge">${wd}</span>
+              <span class="badge">${esc(it.start)}-${esc(it.end)}</span>
+              <span class="badge">${esc(wd)}</span>
               ${it.enabled === false ? '<span class="badge warn">已停用</span>' : ''}</strong>
-            <p>${esc(it.label || '')}${it.place ? ' · ' + esc(it.place) : ''}${it.mood !== null && it.mood !== undefined ? ' · 心情 ' + it.mood : ''}</p>
+            <p>${esc(it.label || '')}${it.place ? ' · ' + esc(it.place) : ''}${it.mood !== null && it.mood !== undefined ? ' · 心情 ' + esc(it.mood) : ''}</p>
           </div>
           <div class="list-actions">
-            <button class="mini-btn" type="button" data-fx-act="edit" data-id="${it.id}">编辑</button>
-            <button class="mini-btn" type="button" data-fx-act="toggle" data-id="${it.id}">${it.enabled === false ? '启用' : '停用'}</button>
-            <button class="mini-btn danger" type="button" data-fx-act="del" data-id="${it.id}">删除</button>
+            <button class="mini-btn" type="button" data-fx-act="edit" data-id="${esc(it.id)}">编辑</button>
+            <button class="mini-btn" type="button" data-fx-act="toggle" data-id="${esc(it.id)}">${it.enabled === false ? '启用' : '停用'}</button>
+            <button class="mini-btn danger" type="button" data-fx-act="del" data-id="${esc(it.id)}">删除</button>
           </div>
         </div>`;
       }).join('');
     } catch (e) {
+      if (seq !== FXS.reqSeq) return;
       fxMsg('读取失败：' + (e.message || e), true);
     }
   }
 
   async function fxSave() {
+    if (FXS.saving || FXS.acting || _authReplaying) return;
     const doing = ($('#fxDoing').value || '').trim();
     if (!doing) { fxMsg('「在做什么」不能为空', true); return; }
     if (!FXS.week.size) { fxMsg('至少选一个星期几', true); return; }
+    const start = ($('#fxStart').value || '').trim();
+    const end = ($('#fxEnd').value || '').trim();
+    const hm = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+    if (!hm.test(start) || !(hm.test(end) || end === '24:00')) {
+      fxMsg('时间必须是 HH:MM；24:00 只能作为结束时间', true); return;
+    }
+    if (end <= start) { fxMsg('结束时间必须晚于开始时间', true); return; }
+    const moodRaw = ($('#fxMood').value || '').trim();
+    const mood = moodRaw === '' ? null : Number(moodRaw);
+    if (mood !== null && (!Number.isInteger(mood) || mood < -40 || mood > 40)) {
+      fxMsg('心情必须是 -40 到 40 的整数', true); return;
+    }
+    const formSeq = FXS.formSeq;
     const item = {
       id: FXS.editing ? FXS.editing.id : '',
+      enabled: FXS.editing ? FXS.editing.enabled !== false : true,
       doing,
       label: ($('#fxLabel').value || '').trim(),
       place: ($('#fxPlace').value || '').trim(),
-      start: ($('#fxStart').value || '').trim(),
-      end: ($('#fxEnd').value || '').trim(),
+      start,
+      end,
       weekdays: [...FXS.week],
-      mood: ($('#fxMood').value || '').trim() === '' ? null : Number($('#fxMood').value),
+      mood,
     };
+    FXS.saving = true;
+    FXS.reqSeq += 1;             // 让保存前的旧列表请求失效
+    const btn = $('#fxSave');
+    if (btn) btn.disabled = true;
     try {
-      const r = await postAction('life_fixed', { item });
-      if (r && r.ok) { fxMsg('已保存'); fxCloseForm(); fxLoad(); }
-      else fxMsg('保存失败：' + ((r && r.error) || '未知错误'), true);
+      const r = await postAction('life_fixed', { item }, { onSuccess: async () => {
+        if (formSeq === FXS.formSeq) fxCloseForm();
+        fxMsg('');
+        toast('固定区块已保存', 'success');
+        await fxLoad({ keepMsg: true });
+      } });
+      if (r && r.ok === false) fxMsg('保存失败：' + (r.error || '未知错误'), true);
+      else if (!r) fxMsg('保存失败：未完成（可能需要输入访问密钥）', true);
     } catch (e) {
       fxMsg('保存失败：' + (e.message || e), true);
+    } finally {
+      FXS.saving = false;
+      if (btn) btn.disabled = false;
     }
   }
 
   document.addEventListener('click', async (ev) => {
     if (ev.target.closest('#fxAddBtn')) { fxOpenForm(null); return; }
-    if (ev.target.closest('#fxCancel')) { fxCloseForm(); return; }
-    if (ev.target.closest('#fxSave')) { fxSave(); return; }
+    if (ev.target.closest('#fxCancel')) { if (!FXS.saving) fxCloseForm(); return; }
+    if (ev.target.closest('#fxSave')) { await fxSave(); return; }
     const wdBt = ev.target.closest('[data-fx-wd]');
     if (wdBt) {
+      if (FXS.saving || FXS.acting) return;
       const i = Number(wdBt.dataset.fxWd);
       if (FXS.week.has(i)) FXS.week.delete(i); else FXS.week.add(i);
       fxRenderWeek();
@@ -7996,6 +8100,7 @@ goto('overview');
     }
     const act = ev.target.closest('[data-fx-act]');
     if (!act) return;
+    if (FXS.saving || FXS.acting) return;
     const id = act.dataset.id;
     const kind = act.dataset.fxAct;
     if (kind === 'edit') {
@@ -8003,16 +8108,25 @@ goto('overview');
       if (item) fxOpenForm(item);
       return;
     }
+    if (kind !== 'del' && kind !== 'toggle') return;
+    if (kind === 'del' && !confirm('删除这个固定区块？')) return;
+    FXS.acting = true;
+    FXS.reqSeq += 1;
+    act.disabled = true;
     try {
-      if (kind === 'del') {
-        if (!confirm('删除这个固定区块？')) return;
-        await postAction('life_fixed', { op: 'delete', id });
-      } else if (kind === 'toggle') {
-        await postAction('life_fixed', { op: 'toggle', id });
-      }
-      fxLoad();
+      const body = kind === 'del' ? { op: 'delete', id } : { op: 'toggle', id };
+      const r = await postAction('life_fixed', body, { onSuccess: async () => {
+        if (kind === 'del' && FXS.editing && FXS.editing.id === id) fxCloseForm();
+        toast(kind === 'del' ? '固定区块已删除' : '固定区块状态已更新', 'success');
+        await fxLoad({ keepMsg: true });
+      } });
+      if (r && r.ok === false) fxMsg('操作失败：' + (r.error || '未知错误'), true);
+      else if (!r) fxMsg('操作失败：未完成（可能需要输入访问密钥）', true);
     } catch (e) {
       fxMsg('操作失败：' + (e.message || e), true);
+    } finally {
+      FXS.acting = false;
+      act.disabled = false;
     }
   });
 
@@ -8021,7 +8135,8 @@ goto('overview');
   const LTS = {
     items: [], editing: null, chat_key: '', chatKeys: [],
     loadedKey: '', loading: false, saving: false, acting: false,
-    reqSeq: 0, error: '',
+    reqSeq: 0, formSeq: 0, error: '', overrideDate: '',
+    previousStart: '19:00', previousEnd: '20:30',
   };
 
   function ltKey() {
@@ -8065,10 +8180,14 @@ goto('overview');
     return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
   }
 
-  function ltRenderOverride(ov, meta) {
+  function ltRenderOverride(ov, meta, date = '') {
     const box = $('#ltOverrideBox');
     const el = $('#ltOverride');
     if (!box || !el) return;
+    const summary = $('#ltOverrideSummary');
+    if (summary) summary.textContent = `本会话覆写后的日程${date ? ' · ' + date : ''}`;
+    const dateInput = $('#ltOverrideDate');
+    if (dateInput && date) dateInput.value = date;
     const segs = (ov && Array.isArray(ov.segments)) ? ov.segments : [];
     if (!segs.length) { box.hidden = true; el.innerHTML = ''; return; }
     box.hidden = false;
@@ -8088,14 +8207,22 @@ goto('overview');
     const on = !!(cb && cb.checked);
     const st = $('#ltStart');
     const en = $('#ltEnd');
+    const wasOn = !!(cb && cb.dataset.allDay === '1');
+    if (cb && on && !wasOn) {
+      LTS.previousStart = (st && st.value) || '19:00';
+      LTS.previousEnd = (en && en.value) || '20:30';
+    }
     if (st) {
       st.disabled = on;
       if (on) st.value = '00:00';
+      else if (wasOn && st.value === '00:00') st.value = LTS.previousStart || '19:00';
     }
     if (en) {
       en.disabled = on;
       if (on) en.value = '24:00';
+      else if (wasOn && en.value === '24:00') en.value = LTS.previousEnd || '20:30';
     }
+    if (cb) cb.dataset.allDay = on ? '1' : '0';
   }
 
   function ltRenderList() {
@@ -8159,6 +8286,7 @@ goto('overview');
       LTS.loadedKey = '';
       LTS.items = [];
       LTS.error = '';
+      LTS.overrideDate = '';
       ltCloseForm();
       ltRenderList();
       ltRenderBlock('');
@@ -8171,6 +8299,7 @@ goto('overview');
       LTS.loadedKey = '';
       LTS.items = [];
       LTS.error = '';
+      LTS.overrideDate = '';
       ltCloseForm();
       ltRenderList();
       ltRenderBlock('');
@@ -8179,8 +8308,11 @@ goto('overview');
     } else if (!keepMsg) {
       ltMsg('');
     }
+    const requestedOverrideDate = LTS.overrideDate;
     try {
-      const d = await load('life_temp?chat_key=' + encodeURIComponent(ck), () => null);
+      const query = 'chat_key=' + encodeURIComponent(ck)
+        + (requestedOverrideDate ? '&override_date=' + encodeURIComponent(requestedOverrideDate) : '');
+      const d = await load('life_temp?' + query, () => null);
       if (seq !== LTS.reqSeq) return;
       if (!d) {
         LTS.loadedKey = ck;
@@ -8211,10 +8343,11 @@ goto('overview');
       LTS.chat_key = ck;
       LTS.error = '';
       LTS.items = d.items || [];
+      LTS.overrideDate = d.override_date || requestedOverrideDate || ltToday();
       if (!keepMsg) ltMsg('');
       ltRenderList();
       ltRenderBlock(d.block || '');
-      ltRenderOverride(d.override, d.override_meta);
+      ltRenderOverride(d.override, d.override_meta, LTS.overrideDate);
     } catch (e) {
       if (seq !== LTS.reqSeq) return;
       LTS.loadedKey = ck;
@@ -8231,6 +8364,7 @@ goto('overview');
   }
 
   function ltOpenForm(item) {
+    if (LTS.saving || LTS.acting) return;
     if (!LTS.loadedKey || ltKey() !== LTS.loadedKey) {
       ltMsg('先选择并加载会话键', true);
       return;
@@ -8239,29 +8373,34 @@ goto('overview');
       ltMsg('来源事件由约定/笔记同步管理，不能在这里编辑', true);
       return;
     }
+    LTS.formSeq += 1;
     LTS.editing = item || null;
     LTS.chat_key = LTS.loadedKey;
     $('#ltDoing').value = item ? (item.doing || '') : '';
     $('#ltLabel').value = item ? (item.label || '') : '';
     $('#ltPlace').value = item ? (item.place || '') : '';
     $('#ltDate').value = item ? (item.date || '') : ltToday();
-    $('#ltStart').value = item ? (item.start || '') : '19:00';
-    $('#ltEnd').value = item ? (item.end || '') : '20:30';
+    LTS.previousStart = item && !item.all_day ? (item.start || '19:00') : '19:00';
+    LTS.previousEnd = item && !item.all_day ? (item.end || '20:30') : '20:30';
+    $('#ltStart').value = item ? (item.start || LTS.previousStart) : LTS.previousStart;
+    $('#ltEnd').value = item ? (item.end || LTS.previousEnd) : LTS.previousEnd;
     $('#ltNote').value = item ? (item.note || '') : '';
     $('#ltKind').value = item ? (item.kind || '') : '';
     $('#ltAllDay').checked = !!(item && item.all_day);
+    $('#ltAllDay').dataset.allDay = item && item.all_day ? '1' : '0';
     ltSyncAllDay();
     $('#ltForm').hidden = false;
     ltMsg('');
   }
 
   function ltCloseForm() {
+    LTS.formSeq += 1;
     $('#ltForm').hidden = true;
     LTS.editing = null;
   }
 
   async function ltSave() {
-    if (LTS.saving) return;
+    if (LTS.saving || LTS.acting || LTS.loading || _authReplaying) return;
     const ck = LTS.loadedKey;
     if (!ck || ltKey() !== ck) {
       ltMsg('会话已切换，请先加载后再操作', true);
@@ -8282,23 +8421,30 @@ goto('overview');
       kind: ($('#ltKind')?.value || '').trim(),
       all_day: allDay,
     };
+    const formSeq = LTS.formSeq;
     LTS.saving = true;
+    LTS.reqSeq += 1;             // 保存前的旧列表响应不得覆盖新状态
     const btn = $('#ltSave');
     if (btn) btn.disabled = true;
     try {
-      const r = await postAction('life_temp', { chat_key: ck, item });
-      if (LTS.loadedKey !== ck) return;
-      if (r && r.ok) {
-        ltCloseForm();
+      const r = await postAction('life_temp', { chat_key: ck, item }, { onSuccess: async (saved) => {
+        if (LTS.loadedKey !== ck) {
+          toast('事件已保存；当前已切换到其他会话', 'info');
+          return;
+        }
+        if (formSeq === LTS.formSeq) ltCloseForm();
+        const date = (saved.item && saved.item.date) || item.date;
+        LTS.overrideDate = date || '';
         let msg = '已保存';
-        const rw = r.rewrite || {};
-        if (rw.ok) msg += '（已按触发时刻改写本会话后续日程）';
+        const rw = saved.rewrite || {};
+        if (rw.ok) msg += date > ltToday() ? '（已提前重排该日日程）' : '（已按触发时刻改写本会话后续日程）';
         else if (rw.skipped) msg += '（未改写：' + rw.skipped + '）';
         ltMsg(msg);
         await ltLoad({ keepMsg: true });
-      } else if (r) {
+      } });
+      if (r && r.ok === false) {
         ltMsg('保存失败：' + (r.error || '未知错误'), true);
-      } else {
+      } else if (!r) {
         ltMsg('保存失败：未完成（可能需要输入访问密钥）', true);
       }
     } catch (e) {
@@ -8316,26 +8462,32 @@ goto('overview');
 
   document.addEventListener('click', async (ev) => {
     if (ev.target.closest('#ltAddBtn')) {
-      if (LTS.loading) return;
+      if (LTS.loading || LTS.saving || LTS.acting) return;
       ltOpenForm(null);
       return;
     }
-    if (ev.target.closest('#ltCancel')) { ltCloseForm(); return; }
+    if (ev.target.closest('#ltCancel')) { if (!LTS.saving) ltCloseForm(); return; }
     if (ev.target.closest('#ltSave')) {
-      if (LTS.loading) return;
+      if (LTS.loading || LTS.acting) return;
       await ltSave();
       return;
     }
     if (ev.target.closest('#ltLoadBtn')) {
-      if (LTS.loading) return;
+      if (LTS.loading || LTS.saving || LTS.acting) return;
       await ltLoad();
       return;
     }
     if (ev.target.closest('#ltReloadBtn')) {
-      if (LTS.loading) return;
+      if (LTS.loading || LTS.saving || LTS.acting) return;
       ltMsg('');
       await ltLoadChatKeys();
       await ltLoad();
+      return;
+    }
+    if (ev.target.closest('#ltOverrideDateLoad')) {
+      if (LTS.loading || LTS.saving || LTS.acting) return;
+      LTS.overrideDate = ($('#ltOverrideDate')?.value || ltToday()).trim();
+      await ltLoad({ keepMsg: true });
       return;
     }
     const act = ev.target.closest('[data-lt-act]');
@@ -8358,29 +8510,36 @@ goto('overview');
       ltOpenForm(item);
       return;
     }
+    if (kind === 'del' && !confirm('删除这个临时事件？')) return;
     LTS.acting = true;
     act.disabled = true;
+    LTS.reqSeq += 1;
     try {
-      if (kind === 'del') {
-        if (!confirm('删除这个临时事件？')) return;
-        const r = await postAction('life_temp', { chat_key: ck, op: 'delete', id });
-        if (LTS.loadedKey !== ck) return;
-        if (!r || !r.ok) {
-          ltMsg('删除失败：' + ((r && r.error) || '未完成'), true);
+      const want = kind === 'toggle' ? !(item.enabled !== false) : null;
+      const body = kind === 'del'
+        ? { chat_key: ck, op: 'delete', id }
+        : { chat_key: ck, op: 'toggle', id, enabled: want };
+      const r = await postAction('life_temp', body, { onSuccess: async (saved) => {
+        if (LTS.loadedKey !== ck) {
+          toast('操作已完成；当前已切换到其他会话', 'info');
           return;
         }
-        ltMsg('已删除');
-      } else if (kind === 'toggle') {
-        const want = !(item.enabled !== false);
-        const r = await postAction('life_temp', { chat_key: ck, op: 'toggle', id, enabled: want });
-        if (LTS.loadedKey !== ck) return;
-        if (!r || !r.ok) {
-          ltMsg('操作失败：' + ((r && r.error) || '未完成'), true);
-          return;
+        LTS.overrideDate = item.date || '';
+        let msg = kind === 'del' ? '已删除' : (want ? '已启用' : '已停用');
+        const rw = saved.rewrite || {};
+        if (kind === 'toggle' && rw.ok) {
+          msg += item.date > ltToday() ? '（已提前重排该日日程）' : '（已按触发时刻改写后续日程）';
+        } else if (kind === 'toggle' && rw.skipped) {
+          msg += '（未改写：' + rw.skipped + '）';
         }
-        ltMsg(want ? '已启用' : '已停用');
+        ltMsg(msg);
+        await ltLoad({ keepMsg: true });
+      } });
+      if (r && r.ok === false) {
+        ltMsg((kind === 'del' ? '删除失败：' : '操作失败：') + (r.error || '未知错误'), true);
+      } else if (!r) {
+        ltMsg('操作失败：未完成（可能需要输入访问密钥）', true);
       }
-      await ltLoad({ keepMsg: true });
     } catch (e) {
       ltMsg('操作失败：' + (e.message || e), true);
     } finally {
