@@ -1130,15 +1130,16 @@ def seed_mood(state: DayState, now: Optional[datetime] = None) -> int:
     return 0
 
 
-def hold_hint(state: DayState, *, mood: int = 0) -> str:
+def hold_hint(state: DayState, *, mood: int = 0, now: Optional[datetime] = None) -> str:
     """此刻要不要把话收着说。返回一句约束（空串=不用）。
 
     只在**三条同时成立才不打扰**：她腾不出手 / 体力见底 / 情绪明显不好。
     这是语气约束，不是拒答 —— 对方真有事（见 URGENT）时照常回应。
     """
+    cur = now or datetime.now()
     if state.plan is not None:
         for seg in state.plan.segments:
-            if seg.covers(datetime.now().hour * 60 + datetime.now().minute):
+            if seg.covers(cur.hour * 60 + cur.minute):
                 if any(m in f"{seg.doing} {seg.feel}" for m in BUSY_MARKERS):
                     return "（你这会儿正忙着手上的事，回得短一点，别展开）"
                 break
@@ -2008,7 +2009,7 @@ class Engine:
 
     # ---- 渲染 ----
     def render(self, state: DayState, *, chat_key: str = "", cap: Optional[int] = None,
-               score: int = 0, mood: int = 0) -> str:
+               score: int = 0, mood: int = 0, now: Optional[datetime] = None) -> str:
         """生活状态注入块。信息不全就少说几句，绝不编。
 
         ``score`` 决定**能知道多细**：还不熟（<20）只给"自己的事，不方便细说"，
@@ -2017,7 +2018,8 @@ class Engine:
         """
         if state.plan is None:
             return ""
-        lines = ["【你今天的生活】", f"现在：{day_label()}"]
+        cur = now or datetime.now()
+        lines = ["【你今天的生活】", f"现在：{day_label(cur)}"]
         if chat_key:
             if "private" in chat_key:
                 lines.append("对话场景：私聊")
@@ -2029,7 +2031,7 @@ class Engine:
         else:
             if state.plan.summary:
                 lines.append(f"今天：{_squeeze(state.plan.summary, BLOCK_LINE_CAP)}")
-            seg = self.segment_at(state)
+            seg = self.segment_at(state, now=cur)
             if seg is not None and int(score) >= 20:
                 feel = f"（{_squeeze(seg.feel, 16)}）" if seg.feel else ""
                 lines.append(f"此刻（{seg.window}）：{_squeeze(seg.doing, BLOCK_LINE_CAP)}{feel}")
@@ -2044,7 +2046,7 @@ class Engine:
                 lines.append(f"身上：{aches}")
         if state.dream and state.dream.text and state.dream.afterglow:
             lines.append(f"昨夜那点余韵：{_squeeze(state.dream.afterglow, 50)}")
-        hint = hold_hint(state, mood=mood)
+        hint = hold_hint(state, mood=mood, now=cur)
         if hint:
             lines.append(hint)
 

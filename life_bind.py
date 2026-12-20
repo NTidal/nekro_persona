@@ -33,6 +33,22 @@ _NOTE_PLAN_WORDS = (
 )
 
 
+def _apply_period(h: int, period: str) -> int:
+    if period in ("下午", "傍晚"):
+        if h < 12:
+            h += 12
+    elif period in ("晚上", "夜里", "深夜", "今晚"):
+        if h == 12:
+            h = 0
+        elif h < 12:
+            h += 12
+    elif period == "中午" and h < 11:
+        h += 12
+    elif period == "凌晨" and h == 12:
+        h = 0
+    return h
+
+
 def _cn_int(text: str) -> Optional[int]:
     s = str(text or "").strip()
     if not s:
@@ -85,18 +101,17 @@ def parse_time_text(text: str) -> Optional[Tuple[int, int]]:
             mi = int(tail)
         else:
             mi = 0
-        if period in _PERIOD_ADD12 and h < 12:
-            h += 12
-        elif period == "中午" and h < 11:
-            h += 12
-        elif period == "凌晨" and h == 12:
-            h = 0
+        h = _apply_period(h, period)
         if 0 <= h <= 23 and 0 <= mi <= 59:
             start = h * 60 + mi
             return start, min(1440, start + 60)
-    m = re.search(r"([01]?\d|2[0-3])[:：]([0-5]\d)", t)
+    # 冒号格式也要读前面的时段词：下午3:30 → 15:30
+    m = re.search(r"(凌晨|清晨|早上|上午|中午|下午|傍晚|晚上|夜里|深夜|今晚)?"
+                  r"\s*([01]?\d|2[0-3])[:：]([0-5]\d)", t)
     if m:
-        start = int(m.group(1)) * 60 + int(m.group(2))
+        period = m.group(1) or ""
+        h = _apply_period(int(m.group(2)), period)
+        start = h * 60 + int(m.group(3))
         return start, min(1440, start + 60)
     return None
 
@@ -148,8 +163,8 @@ def _note_schedule(note: Dict[str, Any], today: date) -> Optional[Dict[str, Any]
     text = f"{title} {content}"
     if not any(w in text for w in _NOTE_PLAN_WORDS):
         return None
-    # 相对日期以笔记自身创建/更新时间为基准，不能用「今天」去解释旧笔记
-    base_ts = max(int(note.get("created_at") or 0), int(note.get("updated_at") or 0))
+    # 相对日期固定在笔记创建时间；编辑旧笔记刷新 updated_at 不应让「明天」漂移
+    base_ts = int(note.get("created_at") or 0) or int(note.get("updated_at") or 0)
     base_dt = datetime.fromtimestamp(base_ts) if base_ts else datetime.now()
     day = parse_date_text(text, base_dt.date(), roll_year=False)
     tm = parse_time_text(text)
@@ -189,6 +204,10 @@ def _commitment_schedule(cm: Dict[str, Any], today: date) -> Optional[Dict[str, 
     text = str(cm.get("text") or "").strip()
     day = str(cm.get("due") or "").strip() or parse_date_text(text, today)
     if not day:
+        return None
+    try:
+        day = datetime.strptime(day, "%Y-%m-%d").date().isoformat()
+    except ValueError:
         return None
     tm = parse_time_text(text)
     if tm:
@@ -263,7 +282,13 @@ def sync_channel(data_dir: Path, chat_key: str, notes: List[Dict[str, Any]],
     items = d.get("items") or []
     changed = False
     created = updated = expired = 0
-    dirty_days = set()
+    affected: Dict[str, set] = {}
+
+    def _mark(day: Any, eid: Any) -> None:
+        _day = str(day or "").strip()
+        _eid = str(eid or "").strip()
+        if _day and _eid:
+            affected.setdefault(_day, set()).add(_eid)
 
     notes_by_id: Dict[str, Dict[str, Any]] = {}
     for n in notes or []:
@@ -318,9 +343,7 @@ def sync_channel(data_dir: Path, chat_key: str, notes: List[Dict[str, Any]],
         if reason and _expire(it, reason, now_ts):
             changed = True
             expired += 1
-            _d = str(it.get("date") or "")
-            if _d:
-                dirty_days.add(_d)
+            _mark(it.get("date"), it.get("id"))
 
     def _find(src: str, sid: str) -> Optional[Dict[str, Any]]:
         for x in items:
@@ -337,81 +360,62 @@ def sync_channel(data_dir: Path, chat_key: str, notes: List[Dict[str, Any]],
         if spec is None:
             if it is not None and _expire(it, "来源约定没有可排期的时间", now_ts):
                 changed = True; expired += 1
-                _d = str(it.get("date") or "")
-                if _d:
-                    dirty_days.add(_d)
+                _mark(it.get("date"), it.get("id"))
             continue
         if not _spec_future(spec, today_s, now_minute):
+            if it is not None and _expire(it, "来源排期已过", now_ts):
+                changed = True; expired += 1
+                _mark(it.get("date"), it.get("id"))
             continue
         if it is None:
             new_item, err = _lt.validate_item(spec)
             if not err and new_item:
                 items.append(new_item); changed = True; created += 1
-                if spec.get("date"):
-                    dirty_days.add(str(spec.get("date")))
         elif _apply_spec(it, spec):
             changed = True; updated += 1
-            _d = str(spec.get("date") or "")
-            if _d:
-                dirty_days.add(_d)
+            _mark(it.get("date"), it.get("id"))
 
     # ③ 同步频道笔记（有明确日期才排）
     for nid, n in notes_by_id.items():
+        it = _find("note", nid)
+        if int(n.get("min_favor") or 0) > 0:
+            # 笔记有好感门槛：不自动排进共享临时事件，避免低分用户通过临时块看到内容
+            if it is not None and _expire(it, "来源笔记设置了好感门槛", now_ts):
+                changed = True; expired += 1
+                _mark(it.get("date"), it.get("id"))
+            continue
         exp = int(n.get("expire_at") or 0)
         if exp and now_ts >= exp:
             continue
         spec = _note_schedule(n, today)
-        it = _find("note", nid)
         if spec is None:
             if it is not None and _expire(it, "来源笔记没有可排期的时间", now_ts):
                 changed = True; expired += 1
-                _d = str(it.get("date") or "")
-                if _d:
-                    dirty_days.add(_d)
+                _mark(it.get("date"), it.get("id"))
             continue
         if not _spec_future(spec, today_s, now_minute):
+            if it is not None and _expire(it, "来源排期已过", now_ts):
+                changed = True; expired += 1
+                _mark(it.get("date"), it.get("id"))
             continue
         if it is None:
             new_item, err = _lt.validate_item(spec)
             if not err and new_item:
                 items.append(new_item); changed = True; created += 1
-                if spec.get("date"):
-                    dirty_days.add(str(spec.get("date")))
         elif _apply_spec(it, spec):
             changed = True; updated += 1
-            _d = str(spec.get("date") or "")
-            if _d:
-                dirty_days.add(_d)
+            _mark(it.get("date"), it.get("id"))
 
-    if dirty_days:
-        for _key in ("overrides", "override_meta"):
-            _ov = d.get(_key)
-            if isinstance(_ov, dict):
-                _ov2 = {k: v for k, v in _ov.items() if str(k) not in dirty_days}
-                if len(_ov2) != len(_ov):
-                    d[_key] = _ov2
-                    changed = True
-    # 防御：override 指向的事件已过期/停用/不存在/已改期 → 让 override 失效
-    ov_all = d.get("overrides")
-    om_all = d.get("override_meta")
-    if isinstance(ov_all, dict):
-        _bad = []
-        for _day in list(ov_all.keys()):
-            _month = om_all.get(_day) if isinstance(om_all, dict) else None
-            _eid = str(_month.get("event_id") or "") if isinstance(_month, dict) else ""
-            if not _eid:
-                continue
-            _ev = next((x for x in items if str(x.get("id") or "") == _eid), None)
-            if (_ev is None or str(_ev.get("status") or "active") != "active"
-                    or _ev.get("enabled", True) is False
-                    or str(_ev.get("date") or "") != str(_day)):
-                _bad.append(_day)
-        for _day in _bad:
-            ov_all.pop(_day, None)
-            if isinstance(om_all, dict):
-                om_all.pop(_day, None)
-        if _bad:
+    for _day, _ids in affected.items():
+        if _lt.drop_override_if_event(d, _day, _ids):
             changed = True
+    # 防御：override 的参与事件已过期/停用/不存在/改期 → 让 override 失效
+    ov_all = d.get("overrides")
+    if isinstance(ov_all, dict):
+        for _day in list(ov_all.keys()):
+            if not _lt.override_valid(d, _day):
+                if _lt.drop_override(d, _day):
+                    changed = True
     d["items"] = items
     if changed:
         _lt.save(data_dir, chat_key, d)

@@ -28,6 +28,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+import uuid
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -75,7 +76,7 @@ def save(data_dir: Path, chat_key: str, d: Dict[str, Any]) -> bool:
         out["chat_key"] = chat_key
         if not isinstance(out.get("items"), list):
             out["items"] = []
-        tmp = p.with_suffix(".tmp")
+        tmp = p.with_name(f"{p.name}.{uuid.uuid4().hex[:10]}.tmp")
         tmp.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
         tmp.replace(p)
         return True
@@ -112,7 +113,7 @@ def validate_item(raw: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
         return None, "「在做什么」不能为空"
     day = str(raw.get("date") or "").strip() or date.today().isoformat()
     try:
-        datetime.strptime(day, "%Y-%m-%d")
+        day = datetime.strptime(day, "%Y-%m-%d").date().isoformat()
     except ValueError:
         return None, "日期格式必须是 YYYY-MM-DD"
     all_day = bool(raw.get("all_day"))
@@ -235,6 +236,71 @@ def list_chats(data_dir: Path) -> List[Dict[str, Any]]:
         if ck:
             out.append({"chat_key": ck, "count": len(d.get("items") or [])})
     return out
+
+
+def override_meta_ids(meta: Any) -> List[str]:
+    """override 的属主事件 id（优先 event_id；只有旧 event_ids 时才退回列表）。"""
+    if not isinstance(meta, dict):
+        return []
+    eid = str(meta.get("event_id") or "").strip()
+    if eid:
+        return [eid]
+    out: List[str] = []
+    for x in (meta.get("event_ids") or []):
+        x = str(x or "").strip()
+        if x and x not in out:
+            out.append(x)
+    return out
+
+
+def override_valid(d: Dict[str, Any], day: str) -> bool:
+    """override 对应的参与事件是否仍 active + enabled + 同一天。"""
+    if not isinstance(d, dict):
+        return False
+    ov = d.get("overrides")
+    if not isinstance(ov, dict) or not isinstance(ov.get(day), dict):
+        return False
+    meta = (d.get("override_meta") or {}).get(day)
+    ids = override_meta_ids(meta)
+    if not ids:
+        return True  # 旧数据没有 meta：保留兼容
+    by_id = {str(x.get("id") or ""): x for x in (d.get("items") or [])}
+    for eid in ids:
+        x = by_id.get(eid)
+        if (x is None
+                or str(x.get("status") or "active") != "active"
+                or x.get("enabled", True) is False
+                or str(x.get("date") or "") != str(day)):
+            return False
+    return True
+
+
+def drop_override(d: Dict[str, Any], day: str) -> bool:
+    """从内存中的 d 删除某天 override（不落盘）。返回是否有改动。"""
+    changed = False
+    if not isinstance(d, dict):
+        return False
+    ov = d.get("overrides")
+    if isinstance(ov, dict) and day in ov:
+        ov.pop(day, None)
+        changed = True
+    om = d.get("override_meta")
+    if isinstance(om, dict) and day in om:
+        om.pop(day, None)
+        changed = True
+    return changed
+
+
+def drop_override_if_event(d: Dict[str, Any], day: str, event_ids: Any) -> bool:
+    """仅当受影响事件是该 override 的参与者（或旧数据无 meta）时删除该天 override。"""
+    ids = set(str(x) for x in (event_ids or []) if str(x or "").strip())
+    if not ids:
+        return False
+    meta = (d.get("override_meta") or {}).get(day) if isinstance(d, dict) else None
+    owners = set(override_meta_ids(meta))
+    if not owners or (owners & ids):
+        return drop_override(d, day)
+    return False
 
 
 def has_any(d: Dict[str, Any], day: Optional[date] = None) -> bool:

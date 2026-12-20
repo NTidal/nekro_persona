@@ -1780,6 +1780,7 @@ async def _life_temp_evaluate(_ctx: schemas.AgentCtx, item: dict, *,
     """按当前频道/日程/状态评估一条临时邀约。"""
     try:
         data_dir = plugin.get_plugin_data_dir()
+        _lt_d = persona_life_temp.load(data_dir, _ctx.chat_key)
         eng = persona_life.engine()
         state = await eng.load() if eng is not None else persona_life.DayState()
         day_s = str(item.get("date") or "")
@@ -1803,7 +1804,7 @@ async def _life_temp_evaluate(_ctx: schemas.AgentCtx, item: dict, *,
         else:
             plan = None
             raw = persona_life_temp.get_override_plan(data_dir, _ctx.chat_key, day_s)
-            if isinstance(raw, dict):
+            if isinstance(raw, dict) and persona_life_temp.override_valid(_lt_d, day_s):
                 try:
                     plan = persona_life.DayPlan.from_json(raw)
                 except Exception:  # noqa: BLE001
@@ -1814,7 +1815,7 @@ async def _life_temp_evaluate(_ctx: schemas.AgentCtx, item: dict, *,
                 segments = [(int(s.start), int(s.end), str(s.doing or ""))
                             for s in (plan.segments or [])]
 
-        d = persona_life_temp.load(data_dir, _ctx.chat_key)
+        d = _lt_d
         existing = d.get("items") or []
         favor_score = 0
         try:
@@ -4789,7 +4790,8 @@ async def persona_prompt(_ctx: schemas.AgentCtx) -> str:
     life_block = ""
     try:
         _life_engine = persona_life.engine()
-        if _life_engine is not None and _life_engine.on:
+        if (_life_engine is not None and _life_engine.on
+                and bool(getattr(config, "LIFE_INJECT_ENABLED", True))):
             _score_hint = 0
             _mood_hint = 0
             try:
@@ -4815,19 +4817,9 @@ async def persona_prompt(_ctx: schemas.AgentCtx) -> str:
                 _today_key = persona_life._today()
                 _ov_raw = persona_life_temp.get_override_plan(
                     _lt_data_dir, _ctx.chat_key, _today_key)
-                if isinstance(_ov_raw, dict):
-                    _ov_meta = ((_lt.get("override_meta") or {}).get(_today_key) or {})
-                    _ov_eid = str(_ov_meta.get("event_id") or "") if isinstance(_ov_meta, dict) else ""
-                    _ov_ok = True
-                    if _ov_eid:
-                        _ov_ok = any(
-                            str(x.get("id") or "") == _ov_eid
-                            and str(x.get("status") or "active") == "active"
-                            and x.get("enabled", True) is not False
-                            and str(x.get("date") or "") == _today_key
-                            for x in (_lt.get("items") or []))
-                    if _ov_ok:
-                        _lt_override = persona_life.DayPlan.from_json(_ov_raw)
+                if (isinstance(_ov_raw, dict)
+                        and persona_life_temp.override_valid(_lt, _today_key)):
+                    _lt_override = persona_life.DayPlan.from_json(_ov_raw)
             except Exception:  # noqa: BLE001
                 _lt_override = None
             _fx = persona_life_fixed.load(_lt_data_dir)
@@ -6072,6 +6064,12 @@ async def manage_commitments(
         await _life_sync_channel(_ctx.chat_key)
         return f"已复活为待了结：{item['text']}" if item else "没找到这条约定。"
     if act == "reschedule":
+        if due:
+            try:
+                from datetime import datetime as _cm_dt
+                due = _cm_dt.strptime(str(due).strip(), "%Y-%m-%d").date().isoformat()
+            except ValueError:
+                return "改约失败：due 必须是 YYYY-MM-DD"
         item = persona_commitments.reschedule(d, id, new_text=text, new_due=due or None)
         persona_commitments.save(data_dir, d)
         await _life_sync_channel(_ctx.chat_key)
@@ -6130,13 +6128,14 @@ async def manage_life_temp(
     """
     if not persona_life.is_on():
         return "生活时间轴未启用（LIFE_ENABLED），临时事件不会注入。"
-    data_dir = plugin.get_plugin_data_dir()
-    try:
-        await _life_sync_channel(_ctx.chat_key)
-    except Exception:  # noqa: BLE001
-        pass
-    d = persona_life_temp.load(data_dir, _ctx.chat_key)
     act = str(action or "").strip().lower()
+    data_dir = plugin.get_plugin_data_dir()
+    if act != "check":
+        try:
+            await _life_sync_channel(_ctx.chat_key)
+        except Exception:  # noqa: BLE001
+            pass
+    d = persona_life_temp.load(data_dir, _ctx.chat_key)
     if act == "list":
         items = d.get("items") or []
         if not items:
@@ -6187,6 +6186,8 @@ async def manage_life_temp(
             return _life_temp_eval_text(ev) + "（仅评估，未写入）"
         if str(ev.get("decision") or "accept") != "accept":
             return _life_temp_eval_text(ev)
+        # 评估期间可能有 sync/WebUI 写入：保存前重新读一次，避免用旧 d 覆盖
+        d = persona_life_temp.load(data_dir, _ctx.chat_key)
         d.setdefault("items", []).append(item)
         if not persona_life_temp.save(data_dir, _ctx.chat_key, d):
             return "临时事件保存失败。"

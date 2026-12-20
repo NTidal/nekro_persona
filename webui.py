@@ -2477,10 +2477,20 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
             mid = str(body.get("id") or "")
             if not await t4.delete_entry(mid):
                 raise HTTPException(status_code=404, detail=f"找不到笔记 {mid}")
+            try:
+                from .plugin import _life_sync_channel as _lt_sync
+                await _lt_sync(chat_key)
+            except Exception:  # noqa: BLE001
+                pass
             return {"ok": True, "deleted": mid, "total": await _scope_total()}
 
         if op == "clear_expired":
             removed = await t4.clear_expired_notes(chat_key)
+            try:
+                from .plugin import _life_sync_channel as _lt_sync
+                await _lt_sync(chat_key)
+            except Exception:  # noqa: BLE001
+                pass
             return {"ok": True, "removed": removed, "total": await _scope_total()}
 
         title = str(body.get("title") or "").strip()[:40]
@@ -2517,6 +2527,11 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
             }.get(reason, "写入被拒绝")
             raise HTTPException(status_code=400, detail=detail)
         note = res.get("note") or {}
+        try:
+            from .plugin import _life_sync_channel as _lt_sync
+            await _lt_sync(chat_key)
+        except Exception:  # noqa: BLE001
+            pass
         return {
             "ok": True,
             "action": action,           # created | updated
@@ -3657,6 +3672,21 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(status_code=500, detail=f"统计失败: {exc}") from exc
 
+    def _route_chat_scope_ok(chat_key: str) -> bool:
+        """多账号：临时事件/只读日程的 chat_key 必须属于当前账号（无后缀历史键放行）。"""
+        try:
+            acct = str((helpers or {}).get("account_key", lambda: "")() or "")
+        except Exception:  # noqa: BLE001
+            acct = ""
+        if not acct:
+            return True
+        try:
+            owner = str((helpers or {}).get(
+                "chat_key_account", lambda _k: "")(str(chat_key or "")) or "")
+        except Exception:  # noqa: BLE001
+            owner = ""
+        return (not owner) or owner == acct
+
     @router.get("/api/life_fixed", summary="固定式日程：读取周期区块")
     async def api_life_fixed_get(request: Request) -> Dict[str, Any]:
         _check_key(request)
@@ -3721,6 +3751,8 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
         chat_key = str(request.query_params.get("chat_key") or "").strip()
         if not chat_key:
             return {"ok": False, "error": "chat_key 必填（会话隔离：一次只能读写一个会话）"}
+        if not _route_chat_scope_ok(chat_key):
+            return {"ok": False, "error": "当前账号无权访问该会话"}
         try:
             from .plugin import _life_sync_channel as _lt_sync
             await _lt_sync(chat_key)
@@ -3729,6 +3761,8 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
         d = _lt.load(plugin.get_plugin_data_dir(), chat_key)
         today = _lt.items_for_day(d)
         active = _lt.current_items(today)
+        today_s = time.strftime("%Y-%m-%d")
+        ov_ok = _lt.override_valid(d, today_s)
         return {
             "ok": True,
             "chat_key": chat_key,
@@ -3736,10 +3770,10 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
             "today": today,
             "active": active,
             "block": _lt.render_block(today),
-            "override": (d.get("overrides") or {}).get(time.strftime("%Y-%m-%d"))
-            if isinstance(d.get("overrides"), dict) else None,
-            "override_meta": (d.get("override_meta") or {}).get(time.strftime("%Y-%m-%d"))
-            if isinstance(d.get("override_meta"), dict) else None,
+            "override": (d.get("overrides") or {}).get(today_s)
+            if ov_ok and isinstance(d.get("overrides"), dict) else None,
+            "override_meta": (d.get("override_meta") or {}).get(today_s)
+            if ov_ok and isinstance(d.get("override_meta"), dict) else None,
         }
 
     @router.post("/api/life_temp", summary="日程临时事件：按会话隔离的新增/修改/删除")
@@ -3751,6 +3785,8 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
         chat_key = str(body.get("chat_key") or "").strip()
         if not chat_key:
             return {"ok": False, "error": "chat_key 必填（会话隔离：一次只能读写一个会话）"}
+        if not _route_chat_scope_ok(chat_key):
+            return {"ok": False, "error": "当前账号无权访问该会话"}
         data_dir = plugin.get_plugin_data_dir()
         d = _lt.load(data_dir, chat_key)
         items = d.get("items") or []
@@ -3767,11 +3803,11 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
                 return {"ok": False,
                         "error": "来源事件由约定/笔记同步管理，请到约定或笔记里处理"}
             d["items"] = [x for x in items if x.get("id") != fid]
-            if not _lt.save(data_dir, chat_key, d):
-                return {"ok": False, "error": "保存失败"}
             day = str(removed[0].get("date") or "").strip()
             if day:
-                _lt.clear_override_plan(data_dir, chat_key, day)
+                _lt.drop_override_if_event(d, day, [fid])
+            if not _lt.save(data_dir, chat_key, d):
+                return {"ok": False, "error": "保存失败"}
             return {"ok": True, "deleted": fid, "chat_key": chat_key}
 
         if op == "toggle":
@@ -3787,12 +3823,27 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
                         x["enabled"] = bool(body.get("enabled"))
                     else:
                         x["enabled"] = not bool(x.get("enabled", True))
+                    day = str(x.get("date") or "").strip()
+                    can_rewrite = (bool(x["enabled"])
+                                   and str(x.get("status") or "active") == "active"
+                                   and not x.get("all_day"))
+                    if day and not can_rewrite:
+                        _lt.drop_override_if_event(d, day, [fid])
                     if not _lt.save(data_dir, chat_key, d):
                         return {"ok": False, "error": "保存失败"}
-                    day = str(x.get("date") or "").strip()
-                    if day:
-                        _lt.clear_override_plan(data_dir, chat_key, day)
-                    return {"ok": True, "enabled": x["enabled"], "chat_key": chat_key}
+                    rewrite = {}
+                    if can_rewrite:
+                        try:
+                            from .plugin import _life_temp_rewrite as _lt_rewrite
+                            rewrite = await _lt_rewrite(chat_key, x)
+                        except Exception as exc:  # noqa: BLE001
+                            rewrite = {"ok": False, "skipped": f"覆写异常: {exc}"}
+                        if not rewrite.get("ok"):
+                            cur = _lt.load(data_dir, chat_key)
+                            if _lt.drop_override_if_event(cur, day, [fid]):
+                                _lt.save(data_dir, chat_key, cur)
+                    return {"ok": True, "enabled": x["enabled"],
+                            "chat_key": chat_key, "rewrite": rewrite}
             return {"ok": False, "error": "没找到该条目"}
 
         raw_item = dict(body.get("item") or {})
@@ -3835,22 +3886,32 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
         if not replaced:
             items.append(item)
         d["items"] = items
+        new_date = str(item.get("date") or "")
+        active = (bool(item.get("enabled", True))
+                  and str(item.get("status") or "active") == "active")
+        can_rewrite = bool(active and not item.get("all_day"))
+        if existing is not None and old_date and old_date != new_date:
+            _lt.drop_override_if_event(d, old_date, [str(existing.get("id") or "")])
+        if not can_rewrite:
+            _lt.drop_override_if_event(d, new_date, [str(item.get("id") or "")])
         ok = _lt.save(data_dir, chat_key, d)
         rewrite: Dict[str, Any] = {}
         if ok:
-            if old_date and old_date != str(item.get("date") or ""):
-                _lt.clear_override_plan(data_dir, chat_key, old_date)
-            active = (bool(item.get("enabled", True))
-                      and str(item.get("status") or "active") == "active")
-            if active:
+            if can_rewrite:
                 try:
                     from .plugin import _life_temp_rewrite as _lt_rewrite
                     rewrite = await _lt_rewrite(chat_key, item)
                 except Exception as exc:  # noqa: BLE001
                     rewrite = {"ok": False, "skipped": f"覆写异常: {exc}"}
+                if not rewrite.get("ok"):
+                    # 改写失败/跳过时，旧的大纲可能包含已编辑的事件，按属主失效
+                    cur = _lt.load(data_dir, chat_key)
+                    if _lt.drop_override_if_event(cur, new_date, [str(item.get("id") or "")]):
+                        _lt.save(data_dir, chat_key, cur)
             else:
-                _lt.clear_override_plan(data_dir, chat_key, str(item.get("date") or ""))
-                rewrite = {"ok": False, "skipped": "事件未启用或已过期，不覆写"}
+                rewrite = {"ok": False,
+                           "skipped": ("全天提醒不覆写具体时段" if item.get("all_day")
+                                       else "事件未启用或已过期，不覆写")}
         return {"ok": ok, "item": item, "replaced": replaced, "chat_key": chat_key,
                 "rewrite": rewrite}
 
@@ -3872,8 +3933,9 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
             keys = []
         for entry in _lt.list_chats(plugin.get_plugin_data_dir()):
             ck = str(entry.get("chat_key") or "").strip()
-            if ck and ck not in keys:
+            if ck and ck not in keys and _route_chat_scope_ok(ck):
                 keys.append(ck)
+        keys = [k for k in keys if _route_chat_scope_ok(k)]
         return {"ok": True, "chat_keys": [{"key": k} for k in keys]}
 
     @router.get("/api/life_state", summary="生活时间轴：今天的日程 / 当前时段 / 手感（只读）")
@@ -3943,6 +4005,8 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
         from . import life_public as _lp
 
         chat_key = str(request.query_params.get("chat_key") or "").strip()
+        if chat_key and not _route_chat_scope_ok(chat_key):
+            raise HTTPException(status_code=403, detail="当前账号无权访问该会话")
         date_value = str(request.query_params.get("date") or "").strip()
         res = await _lp.get_effective_day(chat_key, date_value or None)
         if not res.get("ok"):
@@ -3956,6 +4020,8 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
         from . import life_public as _lp
 
         chat_key = str(request.query_params.get("chat_key") or "").strip()
+        if chat_key and not _route_chat_scope_ok(chat_key):
+            raise HTTPException(status_code=403, detail="当前账号无权访问该会话")
         res = await _lp.get_now(chat_key)
         if not res.get("ok"):
             raise HTTPException(status_code=400, detail=res.get("error") or "读取日程失败")

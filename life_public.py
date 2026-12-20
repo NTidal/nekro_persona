@@ -43,10 +43,10 @@ def _resolve_data_dir(data_dir: Optional[Path] = None) -> Path:
     return Path(_plugin.get_plugin_data_dir())
 
 
-def _parse_day(value: Optional[str]) -> Optional[str]:
+def _parse_day(value: Optional[str], now: Optional[datetime] = None) -> Optional[str]:
     raw = str(value or "").strip()
     if not raw:
-        return _life._today()
+        return (now or datetime.now()).date().isoformat()
     try:
         return date.fromisoformat(raw).isoformat()
     except ValueError:
@@ -117,20 +117,9 @@ def _override_for(d: Dict[str, Any], chat_key: str, day_key: str) -> Optional[Di
     raw = ov.get(day_key)
     if not isinstance(raw, dict):
         return None
-    # override 必须对应一个仍 active + enabled + 同一天的事件
-    meta = (d.get("override_meta") or {}).get(day_key)
-    if isinstance(meta, dict):
-        eid = str(meta.get("event_id") or "").strip()
-        if eid:
-            ok = any(
-                str(x.get("id") or "") == eid
-                and str(x.get("status") or "active") == "active"
-                and x.get("enabled", True) is not False
-                and str(x.get("date") or "") == day_key
-                for x in (d.get("items") or [])
-            )
-            if not ok:
-                return None
+    # override 的参与事件必须都仍 active + enabled + 同一天
+    if not _temp.override_valid(d, day_key):
+        return None
     return raw
 
 
@@ -144,7 +133,7 @@ def _now_from_segments(segments: List[Dict[str, Any]],
             continue
         if a <= minute < b:
             return {
-                "source": "schedule",
+                "source": "schedule", "all_day": False,
                 "start": a, "end": b, "window": s.get("window", ""),
                 "doing": s.get("doing", ""), "feel": s.get("feel", ""),
                 "mood": s.get("mood", 0),
@@ -181,15 +170,15 @@ async def get_effective_day(chat_key: str = "", date_value: Optional[str] = None
     :param score: 用于生成 block 文本的好感等级（默认 100 展开细节）
     :param mood: 用于 block 文本的语气底子
     """
-    day_key = _parse_day(date_value)
+    now_dt = now or datetime.now()
+    day_key = _parse_day(date_value, now_dt)
     if day_key is None:
         return {"ok": False, "version": PUBLIC_VERSION,
                 "error": "date 格式必须是 YYYY-MM-DD"}
-    now_dt = now or datetime.now()
     ck = str(chat_key or "").strip()
     base = {
         "ok": True, "version": PUBLIC_VERSION, "date": day_key, "chat_key": ck,
-        "generated_at": int(time.time()),
+        "generated_at": int(time.time()), "plan_source": "",
     }
     eng = engine or _life.engine()
     if eng is None or not getattr(eng, "on", False):
@@ -247,13 +236,24 @@ async def get_effective_day(chat_key: str = "", date_value: Optional[str] = None
                     continue
                 if a <= minute < b:
                     now_info = {
-                        "source": "temp", "id": it.get("id", ""),
+                        "source": "temp", "id": it.get("id", ""), "all_day": False,
                         "window": f"{it.get('start', '')}-{it.get('end', '')}",
                         "doing": it.get("doing", ""),
                         "place": it.get("place", ""),
                         "mood": 0,
                     }
                     break
+            if now_info is None:
+                for it in temp_events:
+                    if it.get("all_day"):
+                        now_info = {
+                            "source": "temp", "id": it.get("id", ""), "all_day": True,
+                            "window": "全天", "start": 0, "end": 1440,
+                            "doing": it.get("doing", ""),
+                            "place": it.get("place", ""),
+                            "mood": 0,
+                        }
+                        break
             if now_info is None:
                 now_info = _now_from_segments(segments, now_dt)
 
@@ -267,7 +267,11 @@ async def get_effective_day(chat_key: str = "", date_value: Optional[str] = None
                     st2.date = day_key
                     if plan is not None:
                         st2.plans[day_key] = plan
-                    block = eng.render(st2, chat_key=ck, score=int(score), mood=int(mood))
+                    try:
+                        block = eng.render(st2, chat_key=ck, score=int(score),
+                                           mood=int(mood), now=now_dt)
+                    except TypeError:
+                        block = eng.render(st2, chat_key=ck, score=int(score), mood=int(mood))
         except Exception:  # noqa: BLE001
             block = ""
 
