@@ -3936,6 +3936,31 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
             "block": eng.render(state),
         }
 
+    @router.get("/api/life_public/effective_schedule",
+                summary="生活时间轴：对外只读有效日程（固定式 > 会话 override > 全局）")
+    async def api_life_public_effective_schedule(request: Request) -> Dict[str, Any]:
+        _check_key(request)
+        from . import life_public as _lp
+
+        chat_key = str(request.query_params.get("chat_key") or "").strip()
+        date_value = str(request.query_params.get("date") or "").strip()
+        res = await _lp.get_effective_day(chat_key, date_value or None)
+        if not res.get("ok"):
+            raise HTTPException(status_code=400, detail=res.get("error") or "读取日程失败")
+        return res
+
+    @router.get("/api/life_public/now",
+                summary="生活时间轴：对外只读此刻日程（含当前临时事件）")
+    async def api_life_public_now(request: Request) -> Dict[str, Any]:
+        _check_key(request)
+        from . import life_public as _lp
+
+        chat_key = str(request.query_params.get("chat_key") or "").strip()
+        res = await _lp.get_now(chat_key)
+        if not res.get("ok"):
+            raise HTTPException(status_code=400, detail=res.get("error") or "读取日程失败")
+        return res
+
     @router.get("/api/life_pack", summary="生活词元包：抽词配置与禁词（可编辑）")
     async def api_life_pack(request: Request) -> Dict[str, Any]:
         _check_key(request)

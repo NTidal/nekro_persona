@@ -304,6 +304,21 @@
 > 出于安全考虑，密钥**只接受请求头**，不再支持 `?key=` 查询参数
 > （查询参数会进访问日志 / 浏览器历史 / Referer），校验用常数时间比较。
 
+### 对外只读日程接口
+
+其他插件读取日程不要直接按 `life_temp` 文件名猜 hash，也不要直接读内部 store。
+提供两种只读入口：
+
+- **同进程 Python**：`from nekro_persona import life_public`
+  - `await life_public.get_effective_day(chat_key, date="YYYY-MM-DD")`
+  - `await life_public.get_now(chat_key)`
+- **HTTP（同样使用 `X-WebUI-Key`）**：
+  - `GET /api/life_public/effective_schedule?chat_key=...&date=YYYY-MM-DD`
+  - `GET /api/life_public/now?chat_key=...`
+
+有效日程优先级：**固定式 > 本频道 override > 全局日程**；返回值含 `version`、
+`segments`、`now`、`temp_events`、`vitals`、`block`，并且不改写任何日程数据。
+
 ---
 
 ## 九、人设的备份与搬家
