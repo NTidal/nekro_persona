@@ -2345,6 +2345,40 @@ body.is-scrolling .dialog-foot {
   background-color: color-mix(in srgb, var(--accent-soft) 62%, transparent);
 }
 
+/* 临时事件卡的辅助样式（此前 HTML 引用但缺 CSS） */
+.lm-hint {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted, #6b7280);
+}
+.lm-hint.err {
+  color: var(--danger, #c0392b);
+}
+.lm-block {
+  border: 1px solid color-mix(in srgb, var(--border, #d1d5db) 70%, transparent);
+  border-radius: 9px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--panel, #ffffff) 70%, transparent);
+}
+.lm-block > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted, #6b7280);
+}
+.lm-block > pre {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.fx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
 </style>
 </head>
 <body>
@@ -2570,6 +2604,7 @@ body.is-scrolling .dialog-foot {
               </div>
               <button class="btn sm" type="button" id="ltLoadBtn">加载</button>
             </div>
+            <div class="lm-hint" id="ltMsg" style="margin:6px 0 10px"></div>
             <div class="list-stack" id="ltList"></div>
             <details class="lm-block" style="margin-top:10px">
               <summary>本会话当前临时安排注入块</summary>
@@ -2590,6 +2625,9 @@ body.is-scrolling .dialog-foot {
                   <option value="entertainment">娱乐</option>
                   <option value="other">其他</option>
                 </select>
+                <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#6b7280)">
+                  <input type="checkbox" id="ltAllDay"> 全天
+                </label>
                 <input class="field" id="ltDate" placeholder="日期 2026-12-20" style="max-width:150px">
                 <input class="field" id="ltStart" placeholder="开始 19:00" style="max-width:130px">
                 <input class="field" id="ltEnd" placeholder="结束 20:30" style="max-width:130px">
@@ -2598,7 +2636,6 @@ body.is-scrolling .dialog-foot {
               <div class="head-actions" style="margin-top:10px">
                 <button class="btn sm primary" type="button" id="ltSave">保存</button>
                 <button class="btn sm" type="button" id="ltCancel">取消</button>
-                <span class="lm-hint" id="ltMsg"></span>
               </div>
             </div>
           </div>
@@ -4533,6 +4570,7 @@ $('#lifeRefreshBtn').addEventListener('click', async () => {
   if (state.tab !== 'life') return;
   toast('正在刷新日程…', 'info', 1200);
   await loadLife();
+  await ltLoadChatKeys();
   await ltLoad();
 });
 function pickLifeDay(date) {
@@ -7970,7 +8008,11 @@ goto('overview');
 
 
   /* ---------------- 临时事件（按会话隔离） ---------------- */
-  const LTS = { items: [], editing: null, chat_key: '', chatKeys: [] };
+  const LTS = {
+    items: [], editing: null, chat_key: '', chatKeys: [],
+    loadedKey: '', loading: false, saving: false, acting: false,
+    reqSeq: 0, error: '',
+  };
 
   function ltKey() {
     return ($('#ltChatKey')?.value || '').trim();
@@ -7996,7 +8038,7 @@ goto('overview');
 
   async function ltLoadChatKeys() {
     try {
-      const d = await load('life_temp_chats');
+      const d = await load('life_temp_chats', () => null);
       if (!d || d.ok === false) return;
       LTS.chatKeys = d.chat_keys || [];
       const dl = $('#ltChatKeys');
@@ -8031,18 +8073,52 @@ goto('overview');
       </div>`).join('');
   }
 
+  function ltSyncAllDay() {
+    const cb = $('#ltAllDay');
+    const on = !!(cb && cb.checked);
+    const st = $('#ltStart');
+    const en = $('#ltEnd');
+    if (st) {
+      st.disabled = on;
+      if (on) st.value = '00:00';
+    }
+    if (en) {
+      en.disabled = on;
+      if (on) en.value = '24:00';
+    }
+  }
+
   function ltRenderList() {
     const list = $('#ltList');
     if (!list) return;
-    if (!LTS.chat_key) {
-      list.innerHTML = '<div class="empty-inline">先选择或输入会话键（临时事件按会话隔离）。</div>';
+    if (!LTS.loadedKey) {
+      if (LTS.loading) {
+        list.innerHTML = '<div class="empty-inline">正在加载…</div>';
+      } else if (LTS.error) {
+        list.innerHTML = `<div class="empty-inline">${esc(LTS.error)}</div>`;
+      } else {
+        list.innerHTML = '<div class="empty-inline">先选择或输入会话键（临时事件按会话隔离）。</div>';
+      }
       return;
     }
     if (!LTS.items.length) {
       list.innerHTML = '<div class="empty-inline">这个会话还没有临时事件。</div>';
       return;
     }
-    list.innerHTML = LTS.items.map((it) => `
+    list.innerHTML = LTS.items.map((it) => {
+      const isAuto = !!it.source;
+      const expired = it.status === 'expired';
+      let actions;
+      if (isAuto) {
+        actions = '<span class="muted" style="font-size:10px">来源同步，由约定/笔记管理</span>';
+      } else {
+        actions = `<button class="mini-btn" type="button" data-lt-act="edit" data-id="${esc(it.id)}">编辑</button>
+            ${expired ? '' : `<button class="mini-btn" type="button" data-lt-act="toggle" data-id="${esc(it.id)}">${it.enabled === false ? '启用' : '停用'}</button>`}
+            <button class="mini-btn danger" type="button" data-lt-act="del" data-id="${esc(it.id)}">删除</button>`;
+      }
+      const label = (it.label && String(it.label) !== String(it.doing || '').slice(0, String(it.label).length))
+        ? it.label : '';
+      return `
       <div class="list-item" data-lt-id="${esc(it.id)}">
         <div class="list-copy">
           <strong>${esc(it.doing)}
@@ -8052,50 +8128,109 @@ goto('overview');
             ${it.source ? `<span class="badge">${esc(({commitment:'约定',note:'笔记'})[it.source] || it.source)}</span>` : ''}
             ${it.status === 'expired' ? `<span class="badge warn">已过期${it.expire_reason ? ' · ' + esc(it.expire_reason) : ''}</span>` : ''}
             ${it.enabled === false ? '<span class="badge warn">已停用</span>' : ''}</strong>
-          <p>${esc(it.label || '')}${it.place ? ' · ' + esc(it.place) : ''}${it.note ? ' · ' + esc(it.note) : ''}</p>
+          <p>${esc(label)}${label && (it.place || it.note) ? ' · ' : ''}${it.place ? esc(it.place) : ''}${it.place && it.note ? ' · ' : ''}${it.note ? esc(it.note) : ''}</p>
           <div class="list-meta"><span class="muted" style="font-size:10px">${esc(it.id)}</span></div>
         </div>
         <div class="list-actions">
-          <button class="mini-btn" type="button" data-lt-act="edit" data-id="${esc(it.id)}">编辑</button>
-          <button class="mini-btn" type="button" data-lt-act="toggle" data-id="${esc(it.id)}">${it.enabled === false ? '启用' : '停用'}</button>
-          <button class="mini-btn danger" type="button" data-lt-act="del" data-id="${esc(it.id)}">删除</button>
+          ${actions}
         </div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
   }
 
-  async function ltLoad() {
+  async function ltLoad(opts = {}) {
+    const keepMsg = !!(opts && opts.keepMsg);
     const ck = ltKey();
+    const seq = ++LTS.reqSeq;
+    LTS.loading = true;
     LTS.chat_key = ck;
     if (!ck) {
+      LTS.loading = false;
+      LTS.loadedKey = '';
       LTS.items = [];
+      LTS.error = '';
+      ltCloseForm();
       ltRenderList();
       ltRenderBlock('');
       ltRenderOverride(null, null);
+      if (!keepMsg) ltMsg('');
       return;
     }
+    if (LTS.loadedKey !== ck) {
+      // 切换会话：立刻清掉上一个会话的列表/覆写视图，避免操作错会话
+      LTS.loadedKey = '';
+      LTS.items = [];
+      LTS.error = '';
+      ltCloseForm();
+      ltRenderList();
+      ltRenderBlock('');
+      ltRenderOverride(null, null);
+      if (!keepMsg) ltMsg('');
+    } else if (!keepMsg) {
+      ltMsg('');
+    }
     try {
-      const d = await load('life_temp?chat_key=' + encodeURIComponent(ck));
-      if (!d) return;
-      if (d.ok === false) {
-        ltMsg(d.error || '读取失败', true);
+      const d = await load('life_temp?chat_key=' + encodeURIComponent(ck), () => null);
+      if (seq !== LTS.reqSeq) return;
+      if (!d) {
+        LTS.loadedKey = ck;
+        LTS.chat_key = ck;
         LTS.items = [];
+        LTS.error = '读取失败（网络或密钥问题，请稍后重试）';
         ltRenderList();
+        ltRenderBlock('');
+        ltRenderOverride(null, null);
+        ltMsg(LTS.error, true);
         return;
       }
+      if (d.ok === false) {
+        LTS.loadedKey = ck;
+        LTS.chat_key = ck;
+        LTS.items = [];
+        LTS.error = d.error || '读取失败';
+        ltRenderList();
+        ltRenderBlock('');
+        ltRenderOverride(null, null);
+        ltMsg(LTS.error, true);
+        return;
+      }
+      if (d.chat_key && String(d.chat_key) !== ck) {
+        return;
+      }
+      LTS.loadedKey = ck;
+      LTS.chat_key = ck;
+      LTS.error = '';
       LTS.items = d.items || [];
-      ltMsg('');
+      if (!keepMsg) ltMsg('');
       ltRenderList();
       ltRenderBlock(d.block || '');
       ltRenderOverride(d.override, d.override_meta);
     } catch (e) {
-      ltMsg('读取失败：' + (e.message || e), true);
+      if (seq !== LTS.reqSeq) return;
+      LTS.loadedKey = ck;
+      LTS.chat_key = ck;
+      LTS.items = [];
+      LTS.error = '读取失败：' + (e.message || e);
+      ltRenderList();
+      ltRenderBlock('');
+      ltRenderOverride(null, null);
+      ltMsg(LTS.error, true);
+    } finally {
+      if (seq === LTS.reqSeq) LTS.loading = false;
     }
   }
 
   function ltOpenForm(item) {
-    if (!ltKey()) { ltMsg('先选择或输入会话键', true); return; }
+    if (!LTS.loadedKey || ltKey() !== LTS.loadedKey) {
+      ltMsg('先选择并加载会话键', true);
+      return;
+    }
+    if (item && item.source) {
+      ltMsg('来源事件由约定/笔记同步管理，不能在这里编辑', true);
+      return;
+    }
     LTS.editing = item || null;
-    LTS.chat_key = ltKey();
+    LTS.chat_key = LTS.loadedKey;
     $('#ltDoing').value = item ? (item.doing || '') : '';
     $('#ltLabel').value = item ? (item.label || '') : '';
     $('#ltPlace').value = item ? (item.place || '') : '';
@@ -8104,6 +8239,8 @@ goto('overview');
     $('#ltEnd').value = item ? (item.end || '') : '20:30';
     $('#ltNote').value = item ? (item.note || '') : '';
     $('#ltKind').value = item ? (item.kind || '') : '';
+    $('#ltAllDay').checked = !!(item && item.all_day);
+    ltSyncAllDay();
     $('#ltForm').hidden = false;
     ltMsg('');
   }
@@ -8114,23 +8251,33 @@ goto('overview');
   }
 
   async function ltSave() {
-    const ck = ltKey();
-    if (!ck) { ltMsg('先选择或输入会话键', true); return; }
+    if (LTS.saving) return;
+    const ck = LTS.loadedKey;
+    if (!ck || ltKey() !== ck) {
+      ltMsg('会话已切换，请先加载后再操作', true);
+      return;
+    }
     const doing = ($('#ltDoing').value || '').trim();
     if (!doing) { ltMsg('「在做什么」不能为空', true); return; }
+    const allDay = !!$('#ltAllDay')?.checked;
     const item = {
       id: LTS.editing ? LTS.editing.id : '',
       doing,
       label: ($('#ltLabel').value || '').trim(),
       place: ($('#ltPlace').value || '').trim(),
       date: ($('#ltDate').value || '').trim(),
-      start: ($('#ltStart').value || '').trim(),
-      end: ($('#ltEnd').value || '').trim(),
+      start: allDay ? '' : ($('#ltStart').value || '').trim(),
+      end: allDay ? '' : ($('#ltEnd').value || '').trim(),
       note: ($('#ltNote').value || '').trim(),
       kind: ($('#ltKind')?.value || '').trim(),
+      all_day: allDay,
     };
+    LTS.saving = true;
+    const btn = $('#ltSave');
+    if (btn) btn.disabled = true;
     try {
       const r = await postAction('life_temp', { chat_key: ck, item });
+      if (LTS.loadedKey !== ck) return;
       if (r && r.ok) {
         ltCloseForm();
         let msg = '已保存';
@@ -8138,12 +8285,17 @@ goto('overview');
         if (rw.ok) msg += '（已按触发时刻改写本会话后续日程）';
         else if (rw.skipped) msg += '（未改写：' + rw.skipped + '）';
         ltMsg(msg);
-        ltLoad();
+        await ltLoad({ keepMsg: true });
+      } else if (r) {
+        ltMsg('保存失败：' + (r.error || '未知错误'), true);
       } else {
-        ltMsg('保存失败：' + ((r && r.error) || '未知错误'), true);
+        ltMsg('保存失败：未完成（可能需要输入访问密钥）', true);
       }
     } catch (e) {
       ltMsg('保存失败：' + (e.message || e), true);
+    } finally {
+      LTS.saving = false;
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -8153,42 +8305,84 @@ goto('overview');
   }
 
   document.addEventListener('click', async (ev) => {
-    if (ev.target.closest('#ltAddBtn')) { ltOpenForm(null); return; }
+    if (ev.target.closest('#ltAddBtn')) {
+      if (LTS.loading) return;
+      ltOpenForm(null);
+      return;
+    }
     if (ev.target.closest('#ltCancel')) { ltCloseForm(); return; }
-    if (ev.target.closest('#ltSave')) { ltSave(); return; }
-    if (ev.target.closest('#ltLoadBtn')) { ltLoad(); return; }
+    if (ev.target.closest('#ltSave')) {
+      if (LTS.loading) return;
+      await ltSave();
+      return;
+    }
+    if (ev.target.closest('#ltLoadBtn')) {
+      if (LTS.loading) return;
+      await ltLoad();
+      return;
+    }
     if (ev.target.closest('#ltReloadBtn')) {
+      if (LTS.loading) return;
       ltMsg('');
       await ltLoadChatKeys();
-      ltLoad();
+      await ltLoad();
       return;
     }
     const act = ev.target.closest('[data-lt-act]');
     if (!act) return;
-    const ck = ltKey();
-    const id = act.dataset.id;
-    const kind = act.dataset.ltAct;
-    if (!ck) return;
-    if (kind === 'edit') {
-      const item = LTS.items.find((x) => x.id === id);
-      if (item) ltOpenForm(item);
+    if (LTS.loading || LTS.saving || LTS.acting) return;
+    const ck = LTS.loadedKey;
+    if (!ck || ltKey() !== ck) {
+      ltMsg('会话已切换，请先加载', true);
       return;
     }
+    const id = act.dataset.id;
+    const kind = act.dataset.ltAct;
+    const item = LTS.items.find((x) => x.id === id);
+    if (!item) return;
+    if (item.source) {
+      ltMsg('来源事件由约定/笔记同步管理，请到约定或笔记里处理', true);
+      return;
+    }
+    if (kind === 'edit') {
+      ltOpenForm(item);
+      return;
+    }
+    LTS.acting = true;
+    act.disabled = true;
     try {
       if (kind === 'del') {
         if (!confirm('删除这个临时事件？')) return;
-        await postAction('life_temp', { chat_key: ck, op: 'delete', id });
+        const r = await postAction('life_temp', { chat_key: ck, op: 'delete', id });
+        if (LTS.loadedKey !== ck) return;
+        if (!r || !r.ok) {
+          ltMsg('删除失败：' + ((r && r.error) || '未完成'), true);
+          return;
+        }
+        ltMsg('已删除');
       } else if (kind === 'toggle') {
-        await postAction('life_temp', { chat_key: ck, op: 'toggle', id });
+        const want = !(item.enabled !== false);
+        const r = await postAction('life_temp', { chat_key: ck, op: 'toggle', id, enabled: want });
+        if (LTS.loadedKey !== ck) return;
+        if (!r || !r.ok) {
+          ltMsg('操作失败：' + ((r && r.error) || '未完成'), true);
+          return;
+        }
+        ltMsg(want ? '已启用' : '已停用');
       }
-      ltLoad();
+      await ltLoad({ keepMsg: true });
     } catch (e) {
       ltMsg('操作失败：' + (e.message || e), true);
+    } finally {
+      LTS.acting = false;
+      act.disabled = false;
     }
   });
 
   document.addEventListener('change', (ev) => {
-    if (ev.target && ev.target.id === 'ltChatKey') ltLoad();
+    if (!ev.target) return;
+    if (ev.target.id === 'ltChatKey') { ltLoad(); return; }
+    if (ev.target.id === 'ltAllDay') { ltSyncAllDay(); }
   });
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter' && ev.target && ev.target.id === 'ltChatKey') {

@@ -1686,6 +1686,8 @@ async def _life_temp_rewrite(chat_key: str, event: dict) -> dict:
     date_key = str(event.get("date") or "").strip()
     if not date_key:
         return {"ok": False, "skipped": "缺少日期"}
+    if not event.get("enabled", True) or str(event.get("status") or "active") != "active":
+        return {"ok": False, "skipped": "事件未启用或已过期"}
     try:
         data_dir = plugin.get_plugin_data_dir()
         # 固定式日程日：该天不使用自动生成日程，覆写自动日程没有意义
@@ -4810,10 +4812,22 @@ async def persona_prompt(_ctx: schemas.AgentCtx) -> str:
             _lt_today = persona_life_temp.items_for_day(_lt)
             _lt_override = None
             try:
+                _today_key = persona_life._today()
                 _ov_raw = persona_life_temp.get_override_plan(
-                    _lt_data_dir, _ctx.chat_key, persona_life._today())
+                    _lt_data_dir, _ctx.chat_key, _today_key)
                 if isinstance(_ov_raw, dict):
-                    _lt_override = persona_life.DayPlan.from_json(_ov_raw)
+                    _ov_meta = ((_lt.get("override_meta") or {}).get(_today_key) or {})
+                    _ov_eid = str(_ov_meta.get("event_id") or "") if isinstance(_ov_meta, dict) else ""
+                    _ov_ok = True
+                    if _ov_eid:
+                        _ov_ok = any(
+                            str(x.get("id") or "") == _ov_eid
+                            and str(x.get("status") or "active") == "active"
+                            and x.get("enabled", True) is not False
+                            and str(x.get("date") or "") == _today_key
+                            for x in (_lt.get("items") or []))
+                    if _ov_ok:
+                        _lt_override = persona_life.DayPlan.from_json(_ov_raw)
             except Exception:  # noqa: BLE001
                 _lt_override = None
             _fx = persona_life_fixed.load(_lt_data_dir)
@@ -6150,6 +6164,9 @@ async def manage_life_temp(
         keep = [x for x in items if x.get("id") != fid]
         if len(keep) == len(items):
             return "没找到这条临时事件。"
+        if any(x.get("source") for x in removed):
+            return ("这条临时事件来自约定/频道笔记同步，不能在这里删除；"
+                    "请去对应的约定或频道笔记里处理。")
         d["items"] = keep
         persona_life_temp.save(data_dir, _ctx.chat_key, d)
         if removed:

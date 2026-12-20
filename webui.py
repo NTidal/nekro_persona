@@ -3761,20 +3761,34 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
             if not fid:
                 return {"ok": False, "error": "缺少 id"}
             removed = [x for x in items if x.get("id") == fid]
+            if not removed:
+                return {"ok": False, "error": "没找到该条目"}
+            if any(x.get("source") for x in removed):
+                return {"ok": False,
+                        "error": "来源事件由约定/笔记同步管理，请到约定或笔记里处理"}
             d["items"] = [x for x in items if x.get("id") != fid]
-            _lt.save(data_dir, chat_key, d)
-            if removed:
-                day = str(removed[0].get("date") or "").strip()
-                if day:
-                    _lt.clear_override_plan(data_dir, chat_key, day)
+            if not _lt.save(data_dir, chat_key, d):
+                return {"ok": False, "error": "保存失败"}
+            day = str(removed[0].get("date") or "").strip()
+            if day:
+                _lt.clear_override_plan(data_dir, chat_key, day)
             return {"ok": True, "deleted": fid, "chat_key": chat_key}
 
         if op == "toggle":
             fid = str(body.get("id") or "").strip()
+            if not fid:
+                return {"ok": False, "error": "缺少 id"}
             for x in items:
                 if x.get("id") == fid:
-                    x["enabled"] = not bool(x.get("enabled", True))
-                    _lt.save(data_dir, chat_key, d)
+                    if x.get("source"):
+                        return {"ok": False,
+                                "error": "来源事件由约定/笔记同步管理，请到约定或笔记里处理"}
+                    if "enabled" in body:
+                        x["enabled"] = bool(body.get("enabled"))
+                    else:
+                        x["enabled"] = not bool(x.get("enabled", True))
+                    if not _lt.save(data_dir, chat_key, d):
+                        return {"ok": False, "error": "保存失败"}
                     day = str(x.get("date") or "").strip()
                     if day:
                         _lt.clear_override_plan(data_dir, chat_key, day)
@@ -3783,14 +3797,35 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
 
         raw_item = dict(body.get("item") or {})
         existing = next((x for x in items if x.get("id") == raw_item.get("id")), None)
+        old_date = str(existing.get("date") or "") if existing is not None else ""
+        if existing is not None and existing.get("source"):
+            return {"ok": False,
+                    "error": "来源事件由约定/笔记同步管理，请到约定或笔记里处理"}
         if existing is not None:
             for _k in ("source", "source_id", "source_hash", "status",
-                       "expired_at", "expire_reason", "all_day", "created_at"):
+                       "expired_at", "expire_reason", "all_day", "enabled",
+                       "created_at"):
                 if _k not in raw_item:
                     raw_item[_k] = existing.get(_k)
         item, err = _lt.validate_item(raw_item)
         if err:
             return {"ok": False, "error": err}
+        # 手工过期事件改到未来时间 → 自动恢复 active
+        if (existing is not None and not existing.get("source")
+                and str(existing.get("status") or "active") == "expired"):
+            try:
+                from datetime import datetime as _dt
+                _now = _dt.now()
+                _day = _dt.strptime(str(item.get("date") or ""), "%Y-%m-%d").date()
+                if (_day > _now.date()
+                        or (_day == _now.date()
+                            and int(item.get("end_min") or 0)
+                            > _now.hour * 60 + _now.minute)):
+                    item["status"] = "active"
+                    item["expired_at"] = 0
+                    item["expire_reason"] = ""
+            except Exception:  # noqa: BLE001
+                pass
         replaced = False
         for i, x in enumerate(items):
             if x.get("id") == item["id"]:
@@ -3803,11 +3838,19 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
         ok = _lt.save(data_dir, chat_key, d)
         rewrite: Dict[str, Any] = {}
         if ok:
-            try:
-                from .plugin import _life_temp_rewrite as _lt_rewrite
-                rewrite = await _lt_rewrite(chat_key, item)
-            except Exception as exc:  # noqa: BLE001
-                rewrite = {"ok": False, "skipped": f"覆写异常: {exc}"}
+            if old_date and old_date != str(item.get("date") or ""):
+                _lt.clear_override_plan(data_dir, chat_key, old_date)
+            active = (bool(item.get("enabled", True))
+                      and str(item.get("status") or "active") == "active")
+            if active:
+                try:
+                    from .plugin import _life_temp_rewrite as _lt_rewrite
+                    rewrite = await _lt_rewrite(chat_key, item)
+                except Exception as exc:  # noqa: BLE001
+                    rewrite = {"ok": False, "skipped": f"覆写异常: {exc}"}
+            else:
+                _lt.clear_override_plan(data_dir, chat_key, str(item.get("date") or ""))
+                rewrite = {"ok": False, "skipped": "事件未启用或已过期，不覆写"}
         return {"ok": ok, "item": item, "replaced": replaced, "chat_key": chat_key,
                 "rewrite": rewrite}
 

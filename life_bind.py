@@ -263,6 +263,7 @@ def sync_channel(data_dir: Path, chat_key: str, notes: List[Dict[str, Any]],
     items = d.get("items") or []
     changed = False
     created = updated = expired = 0
+    dirty_days = set()
 
     notes_by_id: Dict[str, Dict[str, Any]] = {}
     for n in notes or []:
@@ -317,6 +318,9 @@ def sync_channel(data_dir: Path, chat_key: str, notes: List[Dict[str, Any]],
         if reason and _expire(it, reason, now_ts):
             changed = True
             expired += 1
+            _d = str(it.get("date") or "")
+            if _d:
+                dirty_days.add(_d)
 
     def _find(src: str, sid: str) -> Optional[Dict[str, Any]]:
         for x in items:
@@ -333,6 +337,9 @@ def sync_channel(data_dir: Path, chat_key: str, notes: List[Dict[str, Any]],
         if spec is None:
             if it is not None and _expire(it, "来源约定没有可排期的时间", now_ts):
                 changed = True; expired += 1
+                _d = str(it.get("date") or "")
+                if _d:
+                    dirty_days.add(_d)
             continue
         if not _spec_future(spec, today_s, now_minute):
             continue
@@ -340,8 +347,13 @@ def sync_channel(data_dir: Path, chat_key: str, notes: List[Dict[str, Any]],
             new_item, err = _lt.validate_item(spec)
             if not err and new_item:
                 items.append(new_item); changed = True; created += 1
+                if spec.get("date"):
+                    dirty_days.add(str(spec.get("date")))
         elif _apply_spec(it, spec):
             changed = True; updated += 1
+            _d = str(spec.get("date") or "")
+            if _d:
+                dirty_days.add(_d)
 
     # ③ 同步频道笔记（有明确日期才排）
     for nid, n in notes_by_id.items():
@@ -353,6 +365,9 @@ def sync_channel(data_dir: Path, chat_key: str, notes: List[Dict[str, Any]],
         if spec is None:
             if it is not None and _expire(it, "来源笔记没有可排期的时间", now_ts):
                 changed = True; expired += 1
+                _d = str(it.get("date") or "")
+                if _d:
+                    dirty_days.add(_d)
             continue
         if not _spec_future(spec, today_s, now_minute):
             continue
@@ -360,9 +375,43 @@ def sync_channel(data_dir: Path, chat_key: str, notes: List[Dict[str, Any]],
             new_item, err = _lt.validate_item(spec)
             if not err and new_item:
                 items.append(new_item); changed = True; created += 1
+                if spec.get("date"):
+                    dirty_days.add(str(spec.get("date")))
         elif _apply_spec(it, spec):
             changed = True; updated += 1
+            _d = str(spec.get("date") or "")
+            if _d:
+                dirty_days.add(_d)
 
+    if dirty_days:
+        for _key in ("overrides", "override_meta"):
+            _ov = d.get(_key)
+            if isinstance(_ov, dict):
+                _ov2 = {k: v for k, v in _ov.items() if str(k) not in dirty_days}
+                if len(_ov2) != len(_ov):
+                    d[_key] = _ov2
+                    changed = True
+    # 防御：override 指向的事件已过期/停用/不存在/已改期 → 让 override 失效
+    ov_all = d.get("overrides")
+    om_all = d.get("override_meta")
+    if isinstance(ov_all, dict):
+        _bad = []
+        for _day in list(ov_all.keys()):
+            _month = om_all.get(_day) if isinstance(om_all, dict) else None
+            _eid = str(_month.get("event_id") or "") if isinstance(_month, dict) else ""
+            if not _eid:
+                continue
+            _ev = next((x for x in items if str(x.get("id") or "") == _eid), None)
+            if (_ev is None or str(_ev.get("status") or "active") != "active"
+                    or _ev.get("enabled", True) is False
+                    or str(_ev.get("date") or "") != str(_day)):
+                _bad.append(_day)
+        for _day in _bad:
+            ov_all.pop(_day, None)
+            if isinstance(om_all, dict):
+                om_all.pop(_day, None)
+        if _bad:
+            changed = True
     d["items"] = items
     if changed:
         _lt.save(data_dir, chat_key, d)
