@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark" data-build="20261021a">
+<html lang="zh-CN" data-theme="dark" data-build="20261221-layout1">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -72,8 +72,8 @@
   --line-strong: rgba(43, 41, 37, 0.24);
   --text: #2b2925;
   --text-soft: #56524a;
-  --muted: #8b8474;
-  --faint: #b3ac9c;
+  --muted: #655e51;
+  --faint: #6f685a;
   --text-mute: var(--muted);   /* 二级文字别名：日程页一直在用这个未定义的变量 */
   --success: #2f6f5e;
   --danger: #b4453a;
@@ -113,8 +113,8 @@
   --line-strong: rgba(255, 255, 255, 0.16);
   --text: #ece9e1;
   --text-soft: #b7b2a7;
-  --muted: #807a6f;
-  --faint: #5d584f;
+  --muted: #a8a194;
+  --faint: #9a9488;
   --text-mute: var(--muted);
   --success: #4ad19a;
   --danger: #ff6b6b;
@@ -239,12 +239,14 @@ html.theming dialog {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.top-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.top-actions { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
 
 .scope-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  max-width: min(100%, 640px);
   min-height: 32px;
   padding: 5px 12px;
   border: 1px solid var(--line);
@@ -266,10 +268,15 @@ html.theming dialog {
 .scope-pill.shared i { background: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
 .scope-pill.loading i { background: var(--muted); animation: pulse 1.2s infinite; }
 .scope-pill code {
+  min-width: 0;
+  overflow: hidden;
   font-family: var(--font-mono);
   font-size: 10px;
   opacity: 0.75;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+.scope-pill > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .demo-badge {
   display: none;
@@ -462,13 +469,18 @@ main { min-width: 0; padding: 32px 34px 70px; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 14px;
   min-height: 54px;
   padding: 13px 18px;
   border-bottom: 1px solid var(--line);
 }
 .card-title { margin: 0; font-size: 14.5px; }
-.card-subtitle { margin-top: 2px; color: var(--muted); font-size: 10.5px; }
+.card-subtitle { margin-top: 2px; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
+.card-sub { margin: 3px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.65; }
+.card-head > * { min-width: 0; }
+.card-head > .toolbar { flex: 1 1 320px; }
+.card-head .search-wrap { min-width: min(180px, 100%); }
 .card-body { padding: 18px; }
 .card-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 
@@ -567,8 +579,9 @@ main { min-width: 0; padding: 32px 34px 70px; }
 }
 .search-wrap input { width: 100%; padding-left: 33px; }
 
-.segmented { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.segmented { display: inline-flex; gap: 3px; max-width: 100%; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
 .segment {
+  flex: 0 0 auto;
   min-height: 28px;
   padding: 5px 11px;
   border: 0;
@@ -576,6 +589,7 @@ main { min-width: 0; padding: 32px 34px 70px; }
   color: var(--muted);
   background: transparent;
   font-size: 11.5px;
+  white-space: nowrap;
 }
 .segment:hover { color: var(--text-soft); }
 .segment.active { color: var(--text); background: var(--surface); box-shadow: var(--shadow-soft); font-weight: 550; }
@@ -666,6 +680,7 @@ input[type="range"]::-moz-range-track { height: 4px; border-radius: 4px; backgro
 .chip {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   min-height: 24px;
   padding: 3px 10px;
   border: 1px solid var(--line);
@@ -673,6 +688,7 @@ input[type="range"]::-moz-range-track { height: 4px; border-radius: 4px; backgro
   color: var(--text-soft);
   background: var(--surface-2);
   font-size: 10.5px;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- 表格 ---------- */
@@ -839,7 +855,7 @@ input[type="range"]::-moz-range-track { height: 4px; border-radius: 4px; backgro
   border-bottom: 1px solid var(--line);
   color: var(--muted);
   background: var(--surface-2);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-align: left;
@@ -853,7 +869,7 @@ input[type="range"]::-moz-range-track { height: 4px; border-radius: 4px; backgro
 .table-actions { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
 .entry-title { display: block; max-width: 230px; overflow: hidden; color: var(--text); font-size: 12.5px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .entry-sub { display: block; max-width: 300px; margin-top: 3px; overflow: hidden; color: var(--muted); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
-.entry-id { display: block; max-width: 150px; overflow: hidden; color: var(--faint); font-family: var(--font-mono); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.entry-id { display: block; max-width: 150px; overflow: hidden; color: var(--faint); font-family: var(--font-mono); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
 .heat-flag { margin-left: 3px; cursor: help; }
 .mini-btn {
   min-height: 27px;
@@ -896,7 +912,7 @@ input[type="range"]::-moz-range-track { height: 4px; border-radius: 4px; backgro
 }
 .user-copy { min-width: 0; }
 .user-copy strong { display: block; max-width: 150px; overflow: hidden; color: var(--text); font-size: 12px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
-.user-copy small { display: block; max-width: 170px; overflow: hidden; color: var(--faint); font-family: var(--font-mono); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.user-copy small { display: block; max-width: 170px; overflow: hidden; color: var(--faint); font-family: var(--font-mono); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
 .summary-text { max-width: 320px; margin-top: 4px; color: var(--muted); font-size: 10.5px; line-height: 1.55; }
 
 .empty { padding: 46px 20px !important; color: var(--muted) !important; text-align: center; }
@@ -1280,7 +1296,7 @@ dialog::backdrop { background: rgba(20, 18, 14, 0.55); }
     margin-bottom: 4px;
     color: var(--faint);
     content: attr(data-label);
-    font-size: 8.5px;
+    font-size: 10.5px;
     font-weight: 700;
     letter-spacing: 0.09em;
   }
@@ -2294,7 +2310,8 @@ body.is-scrolling .dialog-foot {
   gap: 12px;
 }
 .status-line .status-name { flex: 0 0 auto; }
-.status-line .status-value { flex: 1 1 auto; min-width: 0; text-align: right; }
+.status-line .status-value { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; text-align: right; }
+.badge:empty { display: none; }
 
 /* ② 稳定印象是 LLM 生成的，字段上限 200 字 —— 长印象会把行高顶到 175px
    （同表其它行 59px），整表参差不齐、一屏看到的人数骤减。钳到 2 行，
@@ -2383,6 +2400,108 @@ body.is-scrolling .dialog-foot {
 }
 .lt-grid {
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+
+/* ── 2026-12-21 排版精修：只调整展示，不改变 API 与业务行为 ── */
+.flex-fill { flex: 1 1 320px; min-width: 0; }
+.memory-search { max-width: 280px; }
+.overview-primary > .card { display: flex; flex-direction: column; }
+.overview-primary .card-body { flex: 1 1 auto; }
+#overviewTiers { display: grid; align-content: space-evenly; }
+#overviewMood .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mood-bars:empty { display: none; }
+#overviewTiers .status-line,
+#overviewRuntime .status-line,
+#overviewDir .status-line { padding: 6px 0; }
+.overview-directory .card-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 28px;
+}
+
+@media (max-width: 860px) {
+  .topbar { flex-wrap: wrap; }
+  .scope-pill { max-width: min(48vw, 360px); }
+  .scope-pill code { display: none; }
+}
+
+@media (max-width: 620px) {
+  .topbar { gap: 10px; padding: 10px 12px; }
+  .brand { gap: 10px; }
+  .brand-mark { width: 36px; height: 36px; border-radius: 11px; }
+  .brand-copy small { max-width: 120px; }
+  .top-actions { gap: 6px; }
+  .top-actions .btn.icon-only { width: 40px; min-height: 40px; }
+  main { padding: 22px 14px 48px; }
+  .page-head { gap: 16px; margin-bottom: 20px; }
+  .page-desc { font-size: 12px; line-height: 1.7; }
+  .card-head { gap: 12px; padding: 14px; }
+  .card-body { padding: 14px; }
+  .btn { min-height: 40px; }
+  .btn.sm { min-height: 38px; }
+  .mini-btn { min-height: 38px; padding: 8px 12px; }
+  .segment { min-height: 34px; }
+  .field, .select { min-height: 40px; font-size: 16px; }
+  .textarea, .life-field textarea { font-size: 16px; }
+  .life-select, .life-field input { height: 40px; min-height: 40px; font-size: 16px; }
+  /* 覆盖前面较晚的 720px 规则，删除按钮仍落在独立的 34px 列。 */
+  .rubric-item { grid-template-columns: minmax(0, 1fr) 34px; }
+
+  #page-memory .head-actions,
+  #page-memory #memoryNewBtn { width: 100%; }
+  #page-memory .card-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  #memoryTiers { display: flex; width: 100%; }
+  #memoryTiers .segment {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-right: 5px;
+    padding-left: 5px;
+    font-size: 11px;
+    min-height: 40px;
+  }
+  #page-memory .memory-search { width: 100%; max-width: none; min-width: 0; }
+
+  #page-favor .card-head > .toolbar { flex-basis: 100%; }
+  #page-favor .card-head .segmented { flex: 1 1 auto; height: 44px; }
+  #page-favor .card-head .segment { flex: 1 1 0; height: 38px; min-height: 38px; }
+  #page-favor .card-head .btn.sm { height: 40px; min-height: 40px; }
+  #page-favor .search-wrap { flex: 1 1 100%; }
+  #page-favor #favorToggleAll { flex: 0 0 auto; }
+
+  /* 条目与触发占整行；门控/权重/热度/启用两两排列，避免七段长卡片。 */
+  #memoryTable tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 14px;
+    padding: 13px;
+  }
+  #memoryTable td { min-width: 0; }
+  #memoryTable td:nth-child(1),
+  #memoryTable td:nth-child(2),
+  #memoryTable td.actions-cell { grid-column: 1 / -1; }
+  #memoryTable td:nth-child(2) {
+    padding-bottom: 10px !important;
+    border-bottom: 1px solid var(--line) !important;
+  }
+  #memoryTable .entry-sub {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
+  #memoryTable .table-actions { justify-content: flex-end; gap: 8px; }
+  #memoryTable .badge-row { min-width: 0; }
+  #memoryTable .chip { height: auto; white-space: normal; }
+  #memoryPager .pager-info { line-height: 1.5; }
+  #memoryPager .select { min-height: 40px; }
+  #overviewMood .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #overviewMood .metric-grid > :last-child { grid-column: 1 / -1; }
+  .overview-directory .card-body { grid-template-columns: 1fr; }
 }
 
 </style>
@@ -2502,7 +2621,7 @@ body.is-scrolling .dialog-foot {
         </div>
       </div>
       <div class="metric-grid" id="overviewMetrics"></div>
-      <div class="two-col">
+      <div class="two-col overview-primary">
         <div class="card">
           <div class="card-head">
             <div><h2 class="card-title">记忆档位</h2><div class="card-subtitle">三档背景记忆的规模与预算</div></div>
@@ -2531,12 +2650,9 @@ body.is-scrolling .dialog-foot {
           <div class="card-body" id="overviewRuntime"></div>
         </div>
       </div>
-      <div class="two-col">
-        <div class="card">
-          <div class="card-head"><div><h2 class="card-title">数据目录</h2><div class="card-subtitle">背景数据解析状态</div></div></div>
-          <div class="card-body" id="overviewDir"></div>
-        </div>
-        <div class="card"></div>
+      <div class="card overview-directory">
+        <div class="card-head"><div><h2 class="card-title">数据目录</h2><div class="card-subtitle">背景数据解析状态</div></div></div>
+        <div class="card-body" id="overviewDir"></div>
       </div>
     </section>
 
@@ -2730,9 +2846,9 @@ body.is-scrolling .dialog-foot {
             <button class="segment" type="button" data-tier="tier2">2 档 · 往事</button>
             <button class="segment" type="button" data-tier="tier3">3 档 · 世界知识</button>
           </div>
-          <div class="search-wrap" style="max-width:280px">
+          <div class="search-wrap memory-search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input class="field" id="memorySearch" type="search" placeholder="搜索标题 / 触发词 / 内容…">
+            <input class="field" id="memorySearch" type="search" placeholder="搜索标题 / 触发词 / 内容…" aria-label="搜索背景记忆">
           </div>
         </div>
         <div class="table-wrap">
@@ -2766,7 +2882,7 @@ body.is-scrolling .dialog-foot {
         </div>
         <div class="card">
           <div class="card-head">
-            <div class="toolbar" style="flex:1">
+            <div class="toolbar flex-fill">
               <div class="search-wrap">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 <input class="field" id="lmChatKey" list="lmChatKeys" type="search"
@@ -2805,10 +2921,10 @@ body.is-scrolling .dialog-foot {
       </div>
       <div class="card">
         <div class="card-head">
-          <div class="toolbar" style="flex:1">
+          <div class="toolbar flex-fill">
             <div class="search-wrap">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-              <input class="field" id="favorSearch" type="search" placeholder="搜索昵称 / ID / 印象 / 频道…">
+              <input class="field" id="favorSearch" type="search" placeholder="搜索昵称 / ID / 印象 / 频道…" aria-label="搜索好感度档案">
             </div>
             <div class="segmented" id="favorKind">
               <button class="segment active" type="button" data-kind="all">全部</button>
@@ -2846,7 +2962,7 @@ body.is-scrolling .dialog-foot {
         <div class="card-body">
           <div class="switch-row">
             <div class="switch-copy"><strong>启用好感度门控</strong><small>按分数决定各档记忆的披露门槛</small></div>
-            <label class="switch"><input type="checkbox" id="gatingEnabled"><span></span></label>
+            <label class="switch"><input type="checkbox" id="gatingEnabled" aria-label="启用好感度门控"><span></span></label>
           </div>
           <div class="gating-summary" id="gatingSummary"></div>
         </div>
@@ -2956,7 +3072,7 @@ body.is-scrolling .dialog-foot {
             </div>
             <div class="field-label">好感度<input class="field" id="recallScore" type="number" value="0"></div>
             <div class="field-label">应用门控
-              <label class="switch" style="margin-top:6px"><input type="checkbox" id="recallGating" checked><span></span></label>
+              <label class="switch" style="margin-top:6px"><input type="checkbox" id="recallGating" aria-label="检索时应用好感度门控" checked><span></span></label>
             </div>
           </div>
           <div class="row-end" style="margin-top:12px">
@@ -3109,7 +3225,7 @@ body.is-scrolling .dialog-foot {
             <span class="badge" id="cardStyleBadge">默认</span>
           </div>
           <div class="card-body">
-            <div id="cardStyleList" class="hint" style="grid-auto-rows:1fr;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px"></div>
+            <div id="cardStyleList" class="hint" style="grid-auto-rows:1fr;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:8px"></div>
             <div class="row-end" style="margin-top:10px">
               <button class="btn" type="button" id="cardStyleReset">全部恢复默认</button>
               <button class="btn primary" type="button" id="cardStylePreview">按当前配色重渲</button>
@@ -3175,7 +3291,7 @@ body.is-scrolling .dialog-foot {
       </div>
       <div class="card">
         <div class="card-head">
-          <div class="toolbar" style="flex:1">
+          <div class="toolbar flex-fill">
             <div class="search-wrap">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
               <input class="field" id="memoSearch" type="search" placeholder="搜全部频道：频道号 / 用户 ID / 内容…">
@@ -3231,7 +3347,7 @@ body.is-scrolling .dialog-foot {
       </div>
       <div class="card">
         <div class="card-head">
-          <div class="toolbar" style="flex:1">
+          <div class="toolbar flex-fill">
             <div class="search-wrap">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
               <input class="field" id="memlogSearch" type="search" placeholder="搜全部频道：频道号 / 内容 / 人名…">
@@ -3662,7 +3778,7 @@ function persistTheme(t) {
 /* 诊断用：控制台执行 __themeInfo() 即可看到主题到底存在哪一环 */
 window.__themeInfo = function () {
   return {
-    build: "20261021a",
+    build: "20261221-layout1",
     boot: window.__themeBoot || null,
     changes: window.__themeChanges || [],
     attr: document.documentElement.dataset.theme,
@@ -4809,6 +4925,7 @@ function renderScope(data) {
     : kind === 'shared' ? '共享作用域 · 模板' : '作用域未知';
   pill.innerHTML = `<i></i><span>${label}</span><code>${esc(data.dataDir || '')}</code>`;
   pill.title = kind === 'shared' ? '共享目录是历史/模板数据，在此修改不会影响任何账号' : '当前编辑该账号自己的背景数据';
+  if (data.dataDir) pill.title += '\n' + data.dataDir;
 }
 
 function renderPluginMeta(data) {
@@ -4895,7 +5012,11 @@ async function renderOverviewMood() {
   const box = $('#overviewMood');
   if (!box) return;
   const seq = (state.moodSeq = (state.moodSeq || 0) + 1);
-  const d = await load('mood_stats?days=7');
+  const d = await load('mood_stats?days=7', () => ({
+    days: 7, by_day: [], events: 0, users: 0, channels: 0,
+    per_100_msgs: 0, messages: 0, first_event_days_ago: null, first_event_at: null,
+    directed: 0, self_state: 0, unknown: 0, misattrib_rate: 0, profiles_total: 0,
+  }));
   if (seq !== state.moodSeq) return;                 // 已被更新的请求取代
   if (!d) { box.innerHTML = '<div class="empty-inline">统计暂不可用</div>'; return; }
   const days = d.days || 7;
@@ -5112,7 +5233,7 @@ function renderMemory() {
       <td data-label="权重"><span class="score-value">${e.weight}</span></td>
       <td data-label="热度">${e.heat_enabled ? `<span class="badge ${e.heat_on ? 'warning' : ''}" title="命中 ${e.hits} 次">${e.hits} 次 · ${e.heat}</span>` : '<span class="muted">不参与</span>'}</td>
       <td data-label="启用">
-        <label class="switch"><input type="checkbox" data-act="toggle" ${e.enabled ? 'checked' : ''}><span></span></label>
+        <label class="switch"><input type="checkbox" data-act="toggle" aria-label="启用 ${esc(e.title || e.id)}" ${e.enabled ? 'checked' : ''}><span></span></label>
       </td>
       <td data-label="操作" class="actions-cell">
         <div class="table-actions">
@@ -5242,7 +5363,7 @@ function entryFormHTML(tier, e, isNew) {
     ${fam}
     <div class="switch-row">
       <div class="switch-copy"><strong>启用</strong><small>关闭后不参与注入</small></div>
-      <label class="switch"><input type="checkbox" id="efEnabled" ${!e || e.enabled ? 'checked' : ''}><span></span></label>
+      <label class="switch"><input type="checkbox" id="efEnabled" aria-label="启用这条记忆" ${!e || e.enabled ? 'checked' : ''}><span></span></label>
     </div>`;
 }
 
@@ -7058,7 +7179,7 @@ function fieldHTML(f, v) {
   if (f.type === 'bool') {
     return `<div class="switch-row">
       <div class="switch-copy"><strong>${esc(f.label)}</strong></div>
-      <label class="switch"><input type="checkbox" data-cfg="${f.key}" ${v ? 'checked' : ''}><span></span></label>
+      <label class="switch"><input type="checkbox" data-cfg="${f.key}" aria-label="${esc(f.label)}" ${v ? 'checked' : ''}><span></span></label>
     </div>`;
   }
   if (f.type === 'select') {
