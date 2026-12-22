@@ -557,6 +557,35 @@ main { min-width: 0; padding: 32px 34px 70px; }
 }
 .field::placeholder, .textarea::placeholder { color: var(--faint); }
 .select { min-width: 130px; }
+/* ⚠️ 浏览器自动填充：Chrome/Edge 会无视页面样式，强行在被 autofill 的输入框上盖一层
+   浏览器自己的浅黄色背景 + 黑色文字——夜间主题下是一块突兀的亮块，密钥框
+   （#keyInput，type="password"）最容易撞上。标准解法是用一个超长 transition 把浏览器
+   塞进来的背景色"拖"到看不出变化，再用 -webkit-text-fill-color 接管文字色、box-shadow
+   内嵌一层真正跟主题走的背景。Firefox 用标准 :autofill，颜色直接遵循普通属性即可。 */
+.field:-webkit-autofill,
+.textarea:-webkit-autofill,
+.field:-webkit-autofill:hover,
+.textarea:-webkit-autofill:hover,
+.field:-webkit-autofill:active,
+.textarea:-webkit-autofill:active {
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  box-shadow: 0 0 0 1000px var(--surface-2) inset;
+  transition: background-color 9999s ease-in-out 0s, color 9999s ease-in-out 0s;
+}
+/* 聚焦 + 被自动填充：两条 box-shadow 叠在一起写，免得盖掉原本的聚焦光环 */
+.field:-webkit-autofill:focus,
+.textarea:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1000px var(--surface-2) inset;
+  transition: background-color 9999s ease-in-out 0s, color 9999s ease-in-out 0s;
+}
+.field:autofill,
+.textarea:autofill {
+  background: var(--surface-2);
+  color: var(--text);
+}
 .field-label { display: grid; gap: 6px; color: var(--text-soft); font-size: 11.5px; }
 .field-label small { color: var(--muted); font-size: 10px; line-height: 1.5; }
 .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
@@ -3903,21 +3932,38 @@ async function api(path, { method = 'GET', body } = {}) {
 }
 
 /* ── 401 重放 ─────────────────────────────────────────────────────
-   api() 收到 401 时，包装层把「这次调用」登记到 _authPending；密钥框的「保存并重试」
+   api() 收到 401 时，包装层把「这次调用」登记到 _authQueue；密钥框的「保存并重试」
    保存后真的重放它。以前 401 一律 return null —— 触发 401 的那次 POST 被静默丢弃，
    用户看到列表刷新就以为删/存成功了（按钮文案却叫「保存并重试」）。
    重放期间再遇 401 直接抛给调用方，不再弹框（否则填错密钥会来回弹）。 */
-let _authPending = null;
+/* ⚠️ 单槽 _authPending 曾有个没堵上的洞：两个「写」操作（都 sticky=true）连续 401 时，
+   第二个会直接覆盖第一个——前一个保存/删除被悄悄丢弃，且不会有任何失败提示（它压根
+   没被重放）。现在改成队列：所有 sticky 的写操作各自入队，不互相覆盖；非 sticky 的读
+   请求仍然只在「没有写操作排队」时记一条，用于单独的失败提示（成功与否都会在最后
+   统一 reload() 一次，所以读请求不需要堆多条）。 */
+let _authQueue = [];
 let _authReplaying = false;
 function _setAuthPending(run, label, sticky) {
   if (_authReplaying) return;
+  if (sticky) {
+    // 写操作：各自入队，互不覆盖。
+    _authQueue.push({ run, label, sticky: true });
+    return;
+  }
   // ⚠️ 写操作优先：保存条目 POST 401 之后，处理函数通常紧跟着 loadMemory()/loadXxx()，
-  //    那个 GET 也会 401 —— 无条件覆盖会让「保存并重试」重放的是列表加载（toast 自证
-  //    「已重试：entries」），用户那条保存被静默丢弃。sticky=true 的写操作不被 GET 覆盖。
-  if (_authPending && _authPending.sticky && !sticky) return;
-  _authPending = { run, label, sticky: !!sticky };
+  //    那个 GET 也会 401 —— 有写操作排队时不需要单独重放这次读，统一 reload() 会带上；
+  //    只有「完全没有写操作在排队」时才记一条读请求，用于展示失败提示。
+  if (_authQueue.some((j) => j.sticky)) return;
+  const idx = _authQueue.findIndex((j) => !j.sticky);
+  const entry = { run, label, sticky: false };
+  if (idx >= 0) _authQueue[idx] = entry; else _authQueue.push(entry);
 }
-function _takeAuthPending() { const j = _authPending; _authPending = null; return j; }
+function _takeAuthPending() { return _authQueue.shift() || null; }
+function _clearAuthPending() { _authQueue = []; }
+/* 重试时密钥仍被拒绝：把这个和队列里还没跑的任务一起放回去，供下次「保存并重试」继续。
+   直接写 _authQueue（而不是走 _setAuthPending）是因为重试期间 _authReplaying 为 true，
+   会被上面那行守卫挡掉。 */
+function _requeueJobs(list) { _authQueue = list.concat(_authQueue); }
 
 /* 业务错误 = 后端确实返回了本插件 API 的 JSON（带 message/detail）；
    路由层 404（路径写错 / 插件没挂上）不会有这两个字段。 */
@@ -4831,10 +4877,16 @@ function openKeyDialog(reason) {
     `<button class="btn" type="button" data-dlg="cancel">取消</button>
      <button class="btn primary" type="button" data-dlg="save-key">保存并重试</button>`;
   const hint = $('#keyRetryHint');
-  if (hint && _authPending) {
+  if (hint && _authQueue.length) {
     hint.hidden = false;
-    hint.textContent = `保存后会自动重试：${_authPending.label}`
-      + (_authPending.sticky ? '（这是你的写操作，不会被列表刷新覆盖）' : '');
+    if (_authQueue.length === 1) {
+      const j = _authQueue[0];
+      hint.textContent = `保存后会自动重试：${j.label}`
+        + (j.sticky ? '（这是你的写操作，不会被列表刷新覆盖）' : '');
+    } else {
+      const stickyCount = _authQueue.filter((j) => j.sticky).length;
+      hint.textContent = `保存后会按发生顺序依次重试 ${_authQueue.length} 个操作（含 ${stickyCount} 个写操作）`;
+    }
   }
   if (!keyDlg.open) keyDlg.showModal();
   const inp = $('#keyInput');
@@ -4850,27 +4902,53 @@ $('#keyDlgFoot').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-dlg]');
   if (!btn) return;
   const act = btn.dataset.dlg;
-  if (act === 'cancel') { _takeAuthPending(); return closeKeyDialog(); }
+  if (act === 'cancel') { _clearAuthPending(); return closeKeyDialog(); }
   if (act !== 'save-key') return;
   const inp = $('#keyInput');
   state.key = (inp ? inp.value : '').trim();
   try { localStorage.setItem('np_key', state.key); } catch (err) {}
-  const job = _takeAuthPending();
+  // 排空整个队列依次重放：以前只取一个，连续两个写操作 401 时第二个会把第一个
+  // 挤掉——这里改成全部取出，按入队顺序逐个重试。
+  const jobs = [];
+  let job;
+  while ((job = _takeAuthPending())) jobs.push(job);
   const reload = LOADERS[state.tab] || (() => {});
-  if (!job) { closeKeyDialog(); toast('密钥已保存', 'success', 1600); reload(); return; }
+  if (!jobs.length) { closeKeyDialog(); toast('密钥已保存', 'success', 1600); reload(); return; }
   // 「保存并重试」现在名副其实：真的把触发 401 的那次调用再跑一遍
   btn.disabled = true;
   const oldText = btn.textContent;
-  btn.textContent = '正在重试…';
+  btn.textContent = jobs.length > 1 ? `正在重试（0/${jobs.length}）…` : '正在重试…';
   _authReplaying = true;
+  let done = 0;
+  let keyStillBad = false;
+  let lastErrMsg = '';
   try {
-    await job.run();
-    toast(`密钥已保存，已重试：${job.label}`, 'success', 2600);
-  } catch (err) {
-    if (err && err.status === 401) {
+    for (let i = 0; i < jobs.length; i++) {
+      try {
+        await jobs[i].run();
+        done += 1;
+        if (jobs.length > 1) btn.textContent = `正在重试（${done}/${jobs.length}）…`;
+      } catch (err) {
+        if (err && err.status === 401) {
+          // 密钥还是错的：这个和队列里还没跑的都放回去，下次「保存并重试」接着来，
+          // 不能直接丢——丢了就是本来要修的那个 bug。
+          keyStillBad = true;
+          _requeueJobs(jobs.slice(i));
+          break;
+        }
+        // 非 401 的其他失败：这次是真跑过且确实失败了（不是密钥问题），不重新入队
+        // （否则一个永远 400/500 的请求会被无限期带着重试），继续跑队列里剩下的。
+        lastErrMsg = (err && err.message) || '重试失败';
+      }
+    }
+    if (keyStillBad) {
       toast('密钥仍被拒绝，请核对插件配置里的 WEBUI_ACCESS_KEY', 'error', 6200);
+    } else if (lastErrMsg) {
+      toast((jobs.length > 1 ? `已重试 ${done}/${jobs.length} 个操作，` : '') + '部分操作重试失败：' + lastErrMsg, 'error', 5600);
+    } else if (jobs.length > 1) {
+      toast(`密钥已保存，已依次重试 ${done} 个操作`, 'success', 2800);
     } else {
-      toast((err && err.message) || '重试失败', 'error', 5200);
+      toast(`密钥已保存，已重试：${jobs[0].label}`, 'success', 2600);
     }
   } finally {
     _authReplaying = false;
@@ -4880,9 +4958,9 @@ $('#keyDlgFoot').addEventListener('click', async (e) => {
   }
   reload();                       // 无论成败都刷一次当前页，避免界面停在中途状态
 });
-$('#keyDlgClose').addEventListener('click', () => { _takeAuthPending(); closeKeyDialog(); });
+$('#keyDlgClose').addEventListener('click', () => { _clearAuthPending(); closeKeyDialog(); });
 // Esc / 点遮罩关闭 = 放弃重放，别让下一次 401 误用陈旧的 pending
-keyDlg.addEventListener('close', () => { _takeAuthPending(); });
+keyDlg.addEventListener('close', () => { _clearAuthPending(); });
 
 $('#keyBtn').addEventListener('click', openKeyDialog);
 
@@ -8020,7 +8098,10 @@ goto('overview');
 
   async function lmDelete(date) {
     if (!date) return;
-    if (!confirm('删除 ' + date + ' 的日摘要？')) return;
+    if (!(await confirmAction({
+      title: '删除日摘要',
+      message: `删除 ${date} 的日摘要？`,
+    }))) return;
     try {
       const r = await api('longmem', { method: 'POST', body: { action: 'delete', date } });
       lmMsg(r && r.ok ? ('已删除 ' + date) : ('删除失败：' + ((r && r.error) || '')), !(r && r.ok));
@@ -8230,7 +8311,10 @@ goto('overview');
       return;
     }
     if (kind !== 'del' && kind !== 'toggle') return;
-    if (kind === 'del' && !confirm('删除这个固定区块？')) return;
+    if (kind === 'del' && !(await confirmAction({
+      title: '删除固定区块',
+      message: '删除这个固定区块？',
+    }))) return;
     FXS.acting = true;
     FXS.reqSeq += 1;
     act.disabled = true;
@@ -8631,7 +8715,10 @@ goto('overview');
       ltOpenForm(item);
       return;
     }
-    if (kind === 'del' && !confirm('删除这个临时事件？')) return;
+    if (kind === 'del' && !(await confirmAction({
+      title: '删除临时事件',
+      message: '删除这个临时事件？',
+    }))) return;
     LTS.acting = true;
     act.disabled = true;
     LTS.reqSeq += 1;
