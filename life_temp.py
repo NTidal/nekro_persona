@@ -118,18 +118,18 @@ def load_strict(data_dir: Path, chat_key: str) -> Dict[str, Any]:
     except FileNotFoundError:
         return empty
     except Exception as exc:  # noqa: BLE001
-        raise ValueError(f"临时事件读取失败: {exc}") from exc
+        raise ValueError(f"临时事件读取失败：{exc}") from exc
     try:
         d = json.loads(raw)
     except Exception as exc:  # noqa: BLE001
-        raise ValueError(f"临时事件 JSON 非法: {exc}") from exc
+        raise ValueError(f"临时事件 JSON 格式非法：{exc}") from exc
     if not isinstance(d, dict):
-        raise ValueError("临时事件根节点必须是对象")
+        raise ValueError("临时事件的根节点须为对象")
     if str(d.get("chat_key") or "").strip() != chat_key:
-        raise ValueError("临时事件 chat_key 不匹配")
+        raise ValueError("临时事件的 chat_key 不匹配")
     items = d.get("items", [])
     if not isinstance(items, list) or any(not isinstance(x, dict) for x in items):
-        raise ValueError("临时事件 items 必须是对象数组")
+        raise ValueError("临时事件的 items 须为对象数组")
     d.setdefault("version", 1)
     d["chat_key"] = chat_key
     d["items"] = items
@@ -191,27 +191,27 @@ def _fmt(minute: int) -> str:
 def validate_item(raw: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
     """校验并归一化一条临时事件。返回 (item, 错误)。"""
     if not isinstance(raw, dict):
-        return None, "条目必须是对象"
+        return None, "条目须为对象"
     label = str(raw.get("label") or "").strip()[:40]
     doing = str(raw.get("doing") or "").strip()[:120]
     if not doing:
-        return None, "「在做什么」不能为空"
+        return None, "「在做什么」为必填项"
     day = str(raw.get("date") or "").strip() or date.today().isoformat()
     if _DATE_RE.fullmatch(day) is None:
-        return None, "日期格式必须是 YYYY-MM-DD"
+        return None, "日期格式须为 YYYY-MM-DD"
     try:
         day = datetime.strptime(day, "%Y-%m-%d").date().isoformat()
     except ValueError:
-        return None, "日期格式必须是 YYYY-MM-DD"
+        return None, "日期格式须为 YYYY-MM-DD"
     all_day = parse_bool(raw.get("all_day"), default=False)
     if all_day:
         start, end = 0, 24 * 60
     else:
         start, end = _hm(raw.get("start")), _hm(raw.get("end"), allow_end=True)
         if start is None or end is None:
-            return None, "时间格式必须是 HH:MM"
+            return None, "时间格式须为 HH:MM"
         if end <= start:
-            return None, "结束时间必须晚于开始时间"
+            return None, "结束时间须晚于开始时间"
     kind = str(raw.get("kind") or "").strip().lower()
     if kind not in ("meal", "entertainment", "other"):
         kind = ""

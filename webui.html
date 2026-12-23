@@ -2663,7 +2663,7 @@ body.is-scrolling .dialog-foot {
   </div>
   <div class="top-actions">
     <span id="demoBadge" class="demo-badge" title="后端暂不可达，当前展示的是内置演示数据">演示数据</span>
-    <span id="dirtyBadge" class="badge warning" hidden title="当前页有未保存的修改">未保存</span>
+    <span id="dirtyBadge" class="badge warning" hidden title="当前页面存在未保存的修改">未保存</span>
     <span id="scopePill" class="scope-pill loading" role="status"><i></i><span>识别作用域…</span></span>
     <button id="keyBtn" class="btn icon-only" type="button" title="设置访问密钥（X-WebUI-Key）" aria-label="设置访问密钥">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 9.5a4 4 0 1 0-3.9 4L8 16.1V19H5v-2H3v-3l6.1-2.6"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none"/></svg>
@@ -2801,10 +2801,10 @@ body.is-scrolling .dialog-foot {
       <div class="page-head">
         <div>
           <h1 class="page-title">日程</h1>
-          <p class="page-desc">今天在过什么日子：一整天的时间轴、此刻的状态、抽到的素材与昨夜余韵。</p>
+          <p class="page-desc">按天查看角色当前的日程安排、状态与当日素材来源。</p>
         </div>
         <div class="head-actions">
-          <select class="life-select" id="lifeRebuildDays" title="一次重排几天">
+          <select class="life-select" id="lifeRebuildDays" title="选择本次重新生成覆盖的天数">
             <option value="1">1 天</option>
             <option value="2">2 天</option>
             <option value="3" selected>3 天</option>
@@ -2812,18 +2812,18 @@ body.is-scrolling .dialog-foot {
             <option value="7">7 天</option>
           </select>
           <button class="btn sm primary" type="button" id="lifeRebuildBtn">重新生成</button>
-          <button class="btn sm" type="button" id="lifeRefreshBtn" title="重新拉取日程、固定区块与临时事件列表（有未保存修改会先提醒）">刷新日程数据</button>
-          <button class="btn sm primary" type="button" id="scheduleAddBtn" title="按星期重复的日程模板；只想单独改某一天，直接点下面「日程预览」里的那一段">新增固定区块</button>
+          <button class="btn sm" type="button" id="lifeRefreshBtn" title="重新读取日程、按星期模板与临时安排；存在未保存的修改时会先确认">刷新日程数据</button>
+          <button class="btn sm primary" type="button" id="scheduleAddBtn" title="新建按星期重复应用的日程模板；如需只为某一天单独调整，请点击下方「日程预览」中的对应时段">新增固定区块</button>
         </div>
       </div>
       <div class="card">
         <div class="card-head">
           <div>
             <h2 class="card-title">日程预览</h2>
-            <div class="card-subtitle" id="lifeTimelineHint">按段看在做什么</div>
+            <div class="card-subtitle" id="lifeTimelineHint">按时段查看当日安排</div>
           </div>
           <div class="head-actions">
-            <button class="btn sm" type="button" id="lifeTempAddBtn" title="给当前这一天、当前已加载的会话单独插一条，不影响按星期重复的定义；也可以直接点下面时间轴里的某一段">只这一天 +新增</button>
+            <button class="btn sm" type="button" id="lifeTempAddBtn" title="为当前日期与当前会话新增一条临时安排，不影响按星期重复的模板；也可直接点击下方时间轴中的对应时段">只这一天 +新增</button>
           </div>
         </div>
         <div class="card-body">
@@ -2834,12 +2834,12 @@ body.is-scrolling .dialog-foot {
             <div class="life-split-col">
               <div class="life-split-title">状态与素材</div>
               <div id="lifeSide"><div class="empty-inline">加载中…</div></div>
-              <div class="life-split-title" id="lifeDaysHint" style="margin-top:16px">点一行看那天的时间轴</div>
+              <div class="life-split-title" id="lifeDaysHint" style="margin-top:16px">选择日期以查看当天日程</div>
               <div id="lifeDays"><div class="empty-inline">加载中…</div></div>
             </div>
           </div>
           <details class="lm-block" style="margin-top:14px">
-            <summary>原始注入文本（未应用固定式日程与指定会话的临时覆写）</summary>
+            <summary>原始注入文本（不含按星期固定模板与指定会话的临时覆写）</summary>
             <pre class="life-block" id="lifeBlock"></pre>
           </details>
         </div>
@@ -2848,7 +2848,7 @@ body.is-scrolling .dialog-foot {
         <div class="card-head">
           <div>
             <h2 class="card-title">抽词配置</h2>
-            <div class="card-subtitle" id="lifePackHint">每天从这里抽词，句子交给模型；改动直接写 backgrounds/life.json</div>
+            <div class="card-subtitle" id="lifePackHint">词汇由这里逐日抽取后交给模型生成；修改将直接写入 backgrounds/life.json</div>
           </div>
           <div class="head-actions">
             <button class="btn sm" type="button" id="lifePersonaRedraw">从人设重抽</button>
@@ -2922,7 +2922,7 @@ body.is-scrolling .dialog-foot {
               <div class="search-wrap">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 <input class="field" id="lmChatKey" list="lmChatKeys" type="search"
-                       placeholder="选择或输入会话键，如 onebot_v11-group_123456">
+                       placeholder="选择或输入会话键，例如 onebot_v11-group_123456">
                 <datalist id="lmChatKeys"></datalist>
               </div>
               <div class="search-wrap" style="flex:0 0 150px;min-width:130px">
@@ -4577,18 +4577,18 @@ function renderLifeTimelineSegs(segs, dateStr, isToday, sourceTag) {
   const tag = sourceTag ? `（${sourceTag}）` : '';
   $('#lifeTimelineHint').textContent = hit
     ? `此刻 ${hit.window} · ${hit.doing}${hit._tag ? `（${hit._tag}）` : tag}`
-    : ((dateStr ? dateStr : '按段看在做什么') + tag);
+    : ((dateStr ? dateStr : '按时段查看当日安排') + tag);
   if (!segs.length) {
     $('#lifeTimeline').innerHTML = sourceTag === '固定'
-      ? '<div class="empty-inline">这天是固定模式，还没有填任何区块——空日程</div>'
-      : '<div class="empty-inline">这一天还没有日程</div>';
+      ? '<div class="empty-inline">当天为固定模式，且未配置任何时段，当前显示为空日程</div>'
+      : '<div class="empty-inline">当天暂未生成日程</div>';
     return;
   }
   $('#lifeTimeline').innerHTML = '<div class="life-rows">' + segs.map((s, i) => `
     <div class="life-row${i === hitIdx ? ' now' : ''}" data-start="${Number(s.start) || 0}" data-end="${Number(s.end) || 0}"
       data-life-adjust="1" role="button" tabindex="0"
       data-doing="${esc(s.doing || '')}" data-id="${esc(s._id || '')}"
-      title="${s._tag === '临时' ? '编辑这条临时事件' : '把这一段改成这一天的临时调整'}">
+      title="${s._tag === '临时' ? '编辑该临时安排' : '将该时段改为当天的临时调整'}">
       <div class="life-time">${esc(s.window || '')}</div>
       <div class="life-doing">${esc(s.doing || '')}${s._tag ? ` <span class="badge">${esc(s._tag)}</span>` : ''}</div>
       <div class="life-feel">${esc(s.feel || '')}${Number(s.mood) ? ` <span class="life-seg-mood">${Number(s.mood) > 0 ? '+' : ''}${Number(s.mood)}</span>` : ''}<span class="life-adjust-hint">${s._tag === '临时' ? '编辑' : '调整'}</span></div>
@@ -4692,28 +4692,28 @@ function renderLife(d) {
     const cls = e < 25 ? 'danger' : (e < 50 ? 'warning' : '');
     rows.push(`<div class="life-kv-row"><div class="life-kv-key">能量</div>
       <div class="life-kv-val life-energy"><div class="meter ${cls}"><i style="width:${e}%"></i></div><span class="life-energy-num">${e}/100</span></div></div>`);
-    if (vit.mood) rows.push(`<div class="life-kv-row"><div class="life-kv-key">心情</div><div class="life-kv-val">${esc(vit.mood)}</div></div>`);
+    if (vit.mood) rows.push(`<div class="life-kv-row"><div class="life-kv-key">当前心情</div><div class="life-kv-val">${esc(vit.mood)}</div></div>`);
     const aches = (vit.aches || []).filter(Boolean);
-    if (aches.length) rows.push(`<div class="life-kv-row"><div class="life-kv-key">身上</div><div class="life-kv-val">${esc(aches.join('、'))}</div></div>`);
+    if (aches.length) rows.push(`<div class="life-kv-row"><div class="life-kv-key">身体状态</div><div class="life-kv-val">${esc(aches.join('、'))}</div></div>`);
   }
   if (seed) {
-    if (seed.place) rows.push(`<div class="life-kv-row"><div class="life-kv-key">在哪</div><div class="life-kv-val">${esc(seed.place)}</div></div>`);
-    if (seed.prop) rows.push(`<div class="life-kv-row"><div class="life-kv-key">手边</div><div class="life-kv-val">${esc(seed.prop)}</div></div>`);
-    if ((seed.verbs || []).length) rows.push(`<div class="life-kv-row"><div class="life-kv-key">会做</div><div class="life-kv-val">${esc(seed.verbs.join('、'))}</div></div>`);
-    if ((seed.events || []).length) rows.push(`<div class="life-kv-row"><div class="life-kv-key">会发生</div><div class="life-kv-val">${esc(seed.events.join(' / '))}</div></div>`);
+    if (seed.place) rows.push(`<div class="life-kv-row"><div class="life-kv-key">所处位置</div><div class="life-kv-val">${esc(seed.place)}</div></div>`);
+    if (seed.prop) rows.push(`<div class="life-kv-row"><div class="life-kv-key">随身物品</div><div class="life-kv-val">${esc(seed.prop)}</div></div>`);
+    if ((seed.verbs || []).length) rows.push(`<div class="life-kv-row"><div class="life-kv-key">可做的事</div><div class="life-kv-val">${esc(seed.verbs.join('、'))}</div></div>`);
+    if ((seed.events || []).length) rows.push(`<div class="life-kv-row"><div class="life-kv-key">可能发生</div><div class="life-kv-val">${esc(seed.events.join(' / '))}</div></div>`);
   }
   if (d.dream && d.dream.afterglow) {
-    rows.push(`<div class="life-kv-row"><div class="life-kv-key">昨夜</div><div class="life-kv-val">${esc(d.dream.afterglow)}</div></div>`);
+    rows.push(`<div class="life-kv-row"><div class="life-kv-key">梦境余韵</div><div class="life-kv-val">${esc(d.dream.afterglow)}</div></div>`);
   }
   if (hits.length) {
-    rows.push(`<div class="life-kv-row"><div class="life-kv-key">越界</div><div class="life-kv-val">${esc(hits.join('、'))}（世界观校验命中，已在生成侧处理）</div></div>`);
+    rows.push(`<div class="life-kv-row"><div class="life-kv-key">越界词</div><div class="life-kv-val">${esc(hits.join('、'))}（世界观校验命中，已在生成侧处理）</div></div>`);
   }
   $('#lifeSide').innerHTML = rows.length ? `<div class="life-kv">${rows.join('')}</div>` : '<div class="empty-inline">暂无状态</div>';
 
   // ④ 这几天
   $('#lifeDaysHint').textContent = days.length
-    ? `共 ${days.length} 天 · 点一行看那天的时间轴`
-    : '点一行看那天的时间轴';
+    ? `共 ${days.length} 天 · 选择日期以查看当天日程`
+    : '选择日期以查看当天日程';
   $('#lifeDays').innerHTML = days.length
     ? '<div class="life-days">' + days.map((r) => {
       // 只留日期 / 段数 / 摘要：「今天」「模型」这类标签删掉（信息在指标卡里已经有了）
@@ -4759,7 +4759,7 @@ function setDirty(on, page) {
 window.addEventListener('beforeunload', (e) => {
   if (!state.dirty) return undefined;
   e.preventDefault();
-  e.returnValue = '当前页有未保存的修改，确定离开？';
+  e.returnValue = '当前页面存在未保存的修改，确认离开？';
   return e.returnValue;
 });
 
@@ -4802,9 +4802,9 @@ async function confirmLifePackDiscard(action = '刷新') {
   const what = [...state.lifeDirtySources].map((s) => names[s] || s).join('、');
   const ok = await confirmAction({
     title: '日程页面尚未保存',
-    message: `${action}会丢弃「${what}」的未保存修改，确定继续吗？`,
+    message: `${action}将丢弃「${what}」中未保存的修改，确认继续？`,
     okText: '放弃修改并继续',
-    cancelText: '留下继续编辑',
+    cancelText: '返回继续编辑',
   });
   if (ok) { state.lifeDirtySources.clear(); setDirty(false); }
   return ok;
@@ -4820,12 +4820,12 @@ async function goto(tab, opts = {}) {
     const leaving = tab !== state.tab;
     const pageLabel = ({ rules: '规则与门控', settings: '运行参数', life: '日程页面' })[dirtyPage] || '当前';
     const ok = await confirmAction({
-      title: '有未保存的修改',
+      title: '存在未保存的修改',
       message: leaving
-        ? `「${pageLabel}」页还有未保存的修改，离开将丢失。确定离开吗？`
-        : `「${pageLabel}」页还有未保存的修改，刷新会丢弃这些改动。确定刷新吗？`,
+        ? `「${pageLabel}」页面存在未保存的修改，离开后将丢失。确认离开？`
+        : `「${pageLabel}」页面存在未保存的修改，刷新后将丢失这些改动。确认刷新？`,
       okText: leaving ? '放弃修改并离开' : '放弃修改并刷新',
-      cancelText: '留下继续编辑',
+      cancelText: '返回继续编辑',
     });
     if (!ok) return false;          // 取消 → 不清脏、不重绘，表单原地保留
   }
@@ -4894,7 +4894,7 @@ function lifeAdjustRow(row) {
   const id = row.dataset.id;
   if (id) {
     if (typeof LTS === 'undefined' || !LTS.loadedKey) {
-      toast('这是已有的临时事件，但当前没有加载对应会话，先刷新一下日程预览', 'warning', 3600);
+      toast('该临时安排所属会话尚未加载，请先刷新日程预览', 'warning', 3600);
       return;
     }
     const existing = LTS.items.find((x) => x.id === id);
@@ -4930,7 +4930,7 @@ document.addEventListener('keydown', (ev) => {
 
 async function redrawLifePersona() {
   if (state.dirty && state.dirtyPage === 'life') {
-    toast('请先保存抽词配置，或点“重载”放弃修改后再重抽', 'warning', 3600);
+    toast('请先保存抽词配置，或点击「重载」放弃当前修改后再重新抽取', 'warning', 3600);
     return;
   }
   const btn = $('#lifePersonaRedraw');
@@ -4940,7 +4940,7 @@ async function redrawLifePersona() {
   try {
     const res = await postAction('life_pack', { op: 'reextract' });
     if (!res) return;                                   // 401：已弹密钥框并登记重放
-    toast('人设词元已重抽（下次生成生效）', 'success', 2400);
+    toast('人设词元已重新抽取，将在下次生成时生效', 'success', 2400);
     loadLifePack();
   } catch (e) {
     _actionError(e, '人设词元重抽');
@@ -4953,7 +4953,7 @@ $('#lifePersonaRedraw').addEventListener('click', redrawLifePersona);
 $('#lifePackReload').addEventListener('click', async () => {
   if (!await confirmLifePackDiscard('重载抽词配置')) return;
   await loadLifePack();
-  toast('已从 life.json 重载', 'info', 1600);
+  toast('已从 life.json 重新载入', 'info', 1600);
 });
 
 $('#refreshBtn').addEventListener('click', async () => {
@@ -8417,9 +8417,9 @@ goto('overview');
         <div class="fx-week-grid" id="fxWeekGrid"></div>
       </div>
       <div class="lm-hint" id="fxWeekGridHint" style="margin:8px 0 10px"></div>
-      <div class="lm-hint" style="margin-bottom:10px">表格空白处按点击位置新增区块；点已有色块切到编辑它。</div>
+      <div class="lm-hint" style="margin-bottom:10px">点击表格空白处可按该位置新建时段；点击已有色块可编辑对应时段。</div>
       <div class="fx-grid">
-        <div class="field-label">在做什么<small>必填，如：上共鸣理论课</small>
+        <div class="field-label">在做什么<small>必填，例如：上共鸣理论课</small>
           <input class="field" id="fxDoing" placeholder="上共鸣理论课" value="${esc(item ? (item.doing || '') : '')}">
         </div>
         <div class="field-label">名称<small>可留空</small>
@@ -8435,9 +8435,9 @@ goto('overview');
           <input class="field" id="fxEnd" type="time" step="60" aria-label="结束时间" value="${atMidnight ? '00:00' : esc(item ? (item.end || '') : '11:30')}">
         </div>
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#6b7280);align-self:end;padding-bottom:8px">
-          <input type="checkbox" id="fxEndMidnight"${atMidnight ? ' checked' : ''}> 到次日 0 点
+          <input type="checkbox" id="fxEndMidnight"${atMidnight ? ' checked' : ''}> 持续至次日 0 点
         </label>
-        <div class="field-label">心情<small>-40~40，越大越好，可留空</small>
+        <div class="field-label">心情<small>取值 -40 至 40，数值越大状态越好，可留空</small>
           <input class="field" id="fxMood" type="number" min="-40" max="40" step="1" value="${item && item.mood !== null && item.mood !== undefined ? esc(item.mood) : ''}">
         </div>
       </div>
@@ -8449,7 +8449,7 @@ goto('overview');
   function fxFormFootHTML(item) {
     return `${item ? `<button class="btn sm danger" type="button" data-dlg="fx-delete">删除</button>
       <button class="btn sm" type="button" data-dlg="fx-toggle">${item.enabled === false ? '启用' : '停用'}</button>
-      <button class="btn sm" type="button" data-dlg="fx-temp-override" title="不改这个按星期重复的定义，只给某一天、某个会话插一条临时调整">只调整某一天</button>` : ''}
+      <button class="btn sm" type="button" data-dlg="fx-temp-override" title="保留按星期重复的模板不变，仅为指定日期与指定会话新增一条临时安排">仅调整当天</button>` : ''}
       <div class="dialog-foot-right">
         <button class="btn" type="button" data-dlg="cancel">取消</button>
         <button class="btn primary" type="button" data-dlg="fx-save">保存</button>
@@ -8457,7 +8457,7 @@ goto('overview');
   }
 
   function fxOpenForm(item) {
-    if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+    if (FXS.saving || FXS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
     FXS.formSeq += 1;
     FXS.editing = item || null;
     state.scheduleKind = 'fixed';
@@ -8528,7 +8528,7 @@ goto('overview');
       const d = await load('life_fixed', () => null);
       if (seq !== FXS.reqSeq) return;
       if (!d || d.ok === false) {
-        const msg = (d && d.error) || '读取失败（网络或密钥问题，请稍后重试）';
+        const msg = (d && d.error) || '读取失败，请检查网络或访问密钥后重试';
         FXS.items = [];
         const errList = $('#fxList');
         if (errList) errList.innerHTML = `<div class="empty-inline">${esc(msg)}</div>`;
@@ -8545,7 +8545,7 @@ goto('overview');
       if (!list) { fxRenderAll(); return; }
       if (!keepMsg) fxMsg('');
       if (!FXS.items.length) {
-        list.innerHTML = '<div class="empty-inline">还没有固定区块。只有切到「固定」模式的那几天才会用得上。</div>';
+        list.innerHTML = '<div class="empty-inline">尚未配置固定区块。仅模式设为「固定」的日期会应用这些时段。</div>';
         fxRenderAll();
         return;
       }
@@ -8577,19 +8577,19 @@ goto('overview');
   async function fxSave(btn) {
     if (FXS.saving || FXS.acting || _authReplaying) return;
     const doing = ($('#fxDoing').value || '').trim();
-    if (!doing) { fxMsg('「在做什么」不能为空', true); return; }
-    if (!FXS.week.size) { fxMsg('至少选一个星期几', true); return; }
+    if (!doing) { fxMsg('「在做什么」为必填项', true); return; }
+    if (!FXS.week.size) { fxMsg('请至少选择一个星期几', true); return; }
     const start = ($('#fxStart').value || '').trim();
     const end = ($('#fxEndMidnight')?.checked) ? '24:00' : ($('#fxEnd').value || '').trim();
     const hm = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
     if (!hm.test(start) || !(hm.test(end) || end === '24:00')) {
-      fxMsg('时间必须是 HH:MM；到次日 0 点请用旁边的勾选框', true); return;
+      fxMsg('时间格式须为 HH:MM；如需跨至次日 0 点请勾选右侧选项', true); return;
     }
-    if (end <= start) { fxMsg('结束时间必须晚于开始时间', true); return; }
+    if (end <= start) { fxMsg('结束时间须晚于开始时间', true); return; }
     const moodRaw = ($('#fxMood').value || '').trim();
     const mood = moodRaw === '' ? null : Number(moodRaw);
     if (mood !== null && (!Number.isInteger(mood) || mood < -40 || mood > 40)) {
-      fxMsg('心情必须是 -40 到 40 的整数', true); return;
+      fxMsg('心情须为 -40 至 40 之间的整数', true); return;
     }
     const editingId = FXS.editing ? FXS.editing.id : '';
     const formSeq = FXS.formSeq;
@@ -8705,14 +8705,14 @@ goto('overview');
     if (ev.target.closest('#scheduleAddBtn')) { fxOpenForm(null); return; }
     const modeBt = ev.target.closest('[data-fx-mode-day]');
     if (modeBt) {
-      if (FXS.modeActing) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (FXS.modeActing) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
       await fxSetMode(Number(modeBt.dataset.fxModeDay), modeBt);
       return;
     }
     // 课程表式周视图：点色块编辑 / 点空白按点击位置新增
     const segBt = ev.target.closest('[data-fx-seg]');
     if (segBt) {
-      if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (FXS.saving || FXS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
       const item = FXS.items.find((x) => x.id === segBt.dataset.fxSeg);
       if (item) fxOpenForm(item);
       fxScrollToForm();
@@ -8720,7 +8720,7 @@ goto('overview');
     }
     const gapBt = ev.target.closest('[data-fx-gap-start]');
     if (gapBt) {
-      if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (FXS.saving || FXS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
       const day = Number(gapBt.dataset.fxWgDay);
       const gapStart = Number(gapBt.dataset.fxGapStart);
       const gapEnd = Number(gapBt.dataset.fxGapEnd);
@@ -8733,7 +8733,7 @@ goto('overview');
     }
     const wdBt = ev.target.closest('[data-fx-wd]');
     if (wdBt) {
-      if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (FXS.saving || FXS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
       const i = Number(wdBt.dataset.fxWd);
       if (FXS.week.has(i)) FXS.week.delete(i); else FXS.week.add(i);
       fxRenderWeekPicker();
@@ -8741,7 +8741,7 @@ goto('overview');
     }
     const act = ev.target.closest('[data-fx-act]');
     if (!act) return;
-    if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+    if (FXS.saving || FXS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
     const id = act.dataset.id;
     const kind = act.dataset.fxAct;
     const itemForAct = FXS.items.find((x) => x.id === id);
@@ -8760,13 +8760,13 @@ goto('overview');
     if (saveBtn) { await fxSave(saveBtn); return; }
     const delBtn = e.target.closest('[data-dlg="fx-delete"]');
     if (delBtn) {
-      if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (FXS.saving || FXS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
       if (FXS.editing) await fxDeleteOrToggle('del', FXS.editing.id, delBtn);
       return;
     }
     const toggleBtn = e.target.closest('[data-dlg="fx-toggle"]');
     if (toggleBtn) {
-      if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (FXS.saving || FXS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
       if (FXS.editing) await fxDeleteOrToggle('toggle', FXS.editing.id, toggleBtn);
       return;
     }
@@ -8912,12 +8912,12 @@ goto('overview');
       } else if (LTS.error) {
         list.innerHTML = `<div class="empty-inline">${esc(LTS.error)}</div>`;
       } else {
-        list.innerHTML = '<div class="empty-inline">先选择或输入会话键（临时事件按会话隔离）。</div>';
+        list.innerHTML = '<div class="empty-inline">请先选择或输入会话键（临时安排按会话隔离）。</div>';
       }
       return;
     }
     if (!LTS.items.length) {
-      list.innerHTML = '<div class="empty-inline">这个会话还没有临时事件。</div>';
+      list.innerHTML = '<div class="empty-inline">当前会话暂无临时安排。</div>';
       return;
     }
     list.innerHTML = LTS.items.map((it) => {
@@ -9000,7 +9000,7 @@ goto('overview');
         LTS.loadedKey = ck;
         LTS.chat_key = ck;
         LTS.items = [];
-        LTS.error = '读取失败（网络或密钥问题，请稍后重试）';
+        LTS.error = '读取失败，请检查网络或访问密钥后重试';
         ltRenderList();
         ltRenderBlock('');
         ltRenderOverride(null, null);
@@ -9055,18 +9055,18 @@ goto('overview');
     const endVal = item && !allDay ? (item.end || '20:30') : '20:30';
     const ck = item ? LTS.loadedKey : (LTS.loadedKey || '');
     return `
-      <div class="field-label" style="margin-bottom:12px">会话键<small>${item ? '编辑已有条目，会话固定，不能改' : '选哪个会话就存进哪个会话；没有就先加载一下'}</small>
+      <div class="field-label" style="margin-bottom:12px">会话键<small>${item ? '编辑现有条目时会话不可更改' : '条目将保存到所选会话；如无候选请先加载会话列表'}</small>
         <div class="search-wrap">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input class="field" id="ltChatKey" list="ltChatKeys" type="search"
-                 title="会话键是这个聊天的内部标识，一般直接从下拉列表里选，不用手打"
-                 placeholder="选择或输入会话键，如 onebot_v11-group_123456"
+                 title="会话键为聊天的内部标识，建议直接从下拉列表中选择"
+                 placeholder="选择或输入会话键，例如 onebot_v11-group_123456"
                  value="${esc(ck)}"${item ? ' disabled' : ''}>
           <datalist id="ltChatKeys"></datalist>
         </div>
       </div>
       <div class="fx-grid lt-grid">
-        <div class="field-label">在做什么<small>必填，如：赴约吃饭</small>
+        <div class="field-label">在做什么<small>必填，例如：赴约吃饭</small>
           <input class="field" id="ltDoing" placeholder="赴约吃饭" value="${esc(item ? (item.doing || '') : '')}">
         </div>
         <div class="field-label">名称<small>可留空</small>
@@ -9077,7 +9077,7 @@ goto('overview');
         </div>
         <div class="field-label">分类
           <select class="field" id="ltKind">
-            <option value="">自动分类</option>
+            <option value="">自动识别分类</option>
             <option value="meal"${item && item.kind === 'meal' ? ' selected' : ''}>饭类</option>
             <option value="entertainment"${item && item.kind === 'entertainment' ? ' selected' : ''}>娱乐</option>
             <option value="other"${item && item.kind === 'other' ? ' selected' : ''}>其他</option>
@@ -9114,7 +9114,7 @@ goto('overview');
   }
 
   function ltOpenForm(item) {
-    if (LTS.saving || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+    if (LTS.saving || LTS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
     if (item && !LTS.loadedKey) {
       // 编辑已有条目：会话键跟着这条数据走，不在这里现选——item 本身就是从已加载
       // 的会话里取出来的，LTS.loadedKey 理应已经有值，没有说明状态不对，保险拦一下。
@@ -9133,7 +9133,7 @@ goto('overview');
     LTS.previousStart = item && !item.all_day ? (item.start || '19:00') : '19:00';
     LTS.previousEnd = item && !item.all_day ? (item.end || '20:30') : '20:30';
     openDialog({
-      title: item ? '编辑日程项 · 只这一天' : '新增日程项 · 只这一天',
+      title: item ? '编辑日程项 · 仅当天' : '新增日程项 · 仅当天',
       body: ltFormHTML(item),
       foot: ltFormFootHTML(item),
     });
@@ -9153,13 +9153,13 @@ goto('overview');
     const ck = ltKey();
     if (!ck) { ltMsg('请先填写会话键', true); return; }
     if (LTS.editing && ck !== LTS.loadedKey) {
-      ltMsg('编辑已有条目时会话键是锁定的，刷新后重试', true);
+      ltMsg('编辑现有条目时会话键已锁定，请刷新后重试', true);
       return;
     }
     LTS.loadedKey = ck;   // 新增时，这一步把「存去哪个会话」钉死；不碰 ltLoad() 那套切会话清视图的逻辑，免得把正在保存的弹窗关掉
     LTS.chat_key = ck;
     const doing = ($('#ltDoing').value || '').trim();
-    if (!doing) { ltMsg('「在做什么」不能为空', true); return; }
+    if (!doing) { ltMsg('「在做什么」为必填项', true); return; }
     const allDay = !!$('#ltAllDay')?.checked;
     const item = {
       id: LTS.editing ? LTS.editing.id : '',
@@ -9277,26 +9277,26 @@ goto('overview');
 
   document.addEventListener('click', async (ev) => {
     if (ev.target.closest('#ltLoadBtn')) {
-      if (LTS.loading || LTS.saving || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (LTS.loading || LTS.saving || LTS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
       await ltLoad();
       return;
     }
     if (ev.target.closest('#ltReloadBtn')) {
-      if (LTS.loading || LTS.saving || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (LTS.loading || LTS.saving || LTS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
       ltMsg('');
       await ltLoadChatKeys();
       await ltLoad();
       return;
     }
     if (ev.target.closest('#ltOverrideDateLoad')) {
-      if (LTS.loading || LTS.saving || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (LTS.loading || LTS.saving || LTS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
       LTS.overrideDate = ($('#ltOverrideDate')?.value || ltToday()).trim();
       await ltLoad({ keepMsg: true });
       return;
     }
     const act = ev.target.closest('[data-lt-act]');
     if (!act) return;
-    if (LTS.loading || LTS.saving || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+    if (LTS.loading || LTS.saving || LTS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
     const ck = LTS.loadedKey;
     if (!ck || ltKey() !== ck) {
       ltMsg('会话已切换，请先加载', true);
@@ -9322,19 +9322,19 @@ goto('overview');
   $('#dialogFoot').addEventListener('click', async (e) => {
     const saveBtn = e.target.closest('[data-dlg="lt-save"]');
     if (saveBtn) {
-      if (LTS.loading || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (LTS.loading || LTS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
       await ltSave(saveBtn);
       return;
     }
     const delBtn = e.target.closest('[data-dlg="lt-delete"]');
     if (delBtn) {
-      if (LTS.loading || LTS.saving || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (LTS.loading || LTS.saving || LTS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
       if (LTS.editing) await ltDeleteOrToggle('del', LTS.editing.id, delBtn);
       return;
     }
     const toggleBtn = e.target.closest('[data-dlg="lt-toggle"]');
     if (toggleBtn) {
-      if (LTS.loading || LTS.saving || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (LTS.loading || LTS.saving || LTS.acting) { toast('当前有操作正在进行，请稍候', 'info', 1400); return; }
       if (LTS.editing) await ltDeleteOrToggle('toggle', LTS.editing.id, toggleBtn);
       return;
     }

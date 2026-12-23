@@ -224,21 +224,21 @@ class TestTimeValidation(unittest.TestCase):
             with self.subTest(bad=bad):
                 item, err = FX.validate_item(_raw(start=bad))
                 self.assertIsNone(item)
-                self.assertEqual(err, "时间格式必须是 HH:MM")
+                self.assertEqual(err, "时间格式须为 HH:MM")
 
     def test_validate_rejects_bad_end(self):
         for bad in ("", "9:00", "11:3", "11:30:00", "11:30:00:00", "1130", " 11:30", "11:30 ", "11:60", "25:00", "24:01", "24:30", "24:59", "24:0", "24:60", None, 1130):
             with self.subTest(bad=bad):
                 item, err = FX.validate_item(_raw(end=bad))
                 self.assertIsNone(item)
-                self.assertEqual(err, "时间格式必须是 HH:MM")
+                self.assertEqual(err, "时间格式须为 HH:MM")
 
     def test_validate_rejects_end_not_after_start(self):
         for start, end in (("10:00", "10:00"), ("10:01", "10:00"), ("09:00", "08:59"), ("12:00", "11:59"), ("23:00", "22:59")):
             with self.subTest(start=start, end=end):
                 item, err = FX.validate_item(_raw(start=start, end=end))
                 self.assertIsNone(item)
-                self.assertEqual(err, "结束时间必须晚于开始时间")
+                self.assertEqual(err, "结束时间须晚于开始时间")
 
 
 class TestValidId(unittest.TestCase):
@@ -400,21 +400,21 @@ class TestValidateItemContract(unittest.TestCase):
             with self.subTest(doing=doing):
                 item, err = FX.validate_item(_raw(doing=doing))
                 self.assertIsNone(item)
-                self.assertEqual(err, "「在做什么」不能为空")
+                self.assertEqual(err, "「在做什么」为必填项")
 
     def test_weekdays_required(self):
         for weekdays in ([], None, [7, -1, "x"], "abc"):
             with self.subTest(weekdays=weekdays):
                 item, err = FX.validate_item(_raw(weekdays=weekdays))
                 self.assertIsNone(item)
-                self.assertEqual(err, "至少选一个星期几")
+                self.assertEqual(err, "请至少选择一个星期几")
 
     def test_non_dict_raw_is_rejected(self):
         for raw in (None, [], "x"):
             with self.subTest(raw=raw):
                 item, err = FX.validate_item(raw)
                 self.assertIsNone(item)
-                self.assertEqual(err, "条目必须是对象")
+                self.assertEqual(err, "条目须为对象")
 
     def test_generated_id_matches_valid_id(self):
         for i in range(3):

@@ -99,16 +99,16 @@ def load_strict(data_dir: Path) -> Dict[str, Any]:
     except FileNotFoundError:
         return {"version": 1, "items": [], "weekday_modes": {str(w): "auto" for w in range(7)}}
     except Exception as exc:  # noqa: BLE001
-        raise ValueError(f"固定日程读取失败: {exc}") from exc
+        raise ValueError(f"固定日程读取失败：{exc}") from exc
     try:
         d = json.loads(raw)
     except Exception as exc:  # noqa: BLE001
-        raise ValueError(f"固定日程 JSON 非法: {exc}") from exc
+        raise ValueError(f"固定日程 JSON 格式非法：{exc}") from exc
     if not isinstance(d, dict):
-        raise ValueError("固定日程根节点必须是对象")
+        raise ValueError("固定日程的根节点须为对象")
     items = d.get("items", [])
     if not isinstance(items, list) or any(not isinstance(x, dict) for x in items):
-        raise ValueError("固定日程 items 必须是对象数组")
+        raise ValueError("固定日程的 items 须为对象数组")
     d.setdefault("version", 1)
     d["items"] = items
     d["weekday_modes"] = {str(k): v for k, v in _normalize_modes(d).items()}
@@ -160,17 +160,17 @@ def valid_id(value: Any) -> bool:
 def validate_item(raw: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
     """校验并归一化一条固定区块。返回 (item, 错误)。"""
     if not isinstance(raw, dict):
-        return None, "条目必须是对象"
+        return None, "条目须为对象"
     label = str(raw.get("label") or "").strip()[:40]
     doing = str(raw.get("doing") or "").strip()[:120]
     if not doing:
-        return None, "「在做什么」不能为空"
+        return None, "「在做什么」为必填项"
     start = _hm(raw.get("start"))
     end = _hm(raw.get("end"), allow_end=True)
     if start is None or end is None:
-        return None, "时间格式必须是 HH:MM"
+        return None, "时间格式须为 HH:MM"
     if end <= start:
-        return None, "结束时间必须晚于开始时间"
+        return None, "结束时间须晚于开始时间"
     wds: List[int] = []
     for w in (raw.get("weekdays") or []):
         try:
@@ -180,7 +180,7 @@ def validate_item(raw: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
         if 0 <= wi <= 6 and wi not in wds:
             wds.append(wi)
     if not wds:
-        return None, "至少选一个星期几"
+        return None, "请至少选择一个星期几"
     mood = raw.get("mood")
     try:
         mood = max(-40, min(40, int(mood))) if mood is not None and str(mood) != "" else None
@@ -257,10 +257,10 @@ def set_mode(d: Dict[str, Any], weekday: int, mode: str) -> Dict[str, str]:
     就地修改 ``d["weekday_modes"]``；调用方仍需自己 save()。
     """
     if mode not in _VALID_MODES:
-        raise ValueError("模式必须是 auto 或 fixed")
+        raise ValueError("模式须为 auto 或 fixed")
     wd = int(weekday)
     if not (0 <= wd <= 6):
-        raise ValueError("星期几必须是 0-6")
+        raise ValueError("星期几须为 0 至 6 的整数")
     modes = _normalize_modes(d)
     modes[wd] = mode
     d["weekday_modes"] = {str(k): v for k, v in modes.items()}

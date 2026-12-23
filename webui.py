@@ -3762,7 +3762,7 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
 
                 raw_item = body.get("item")
                 if not isinstance(raw_item, dict):
-                    return {"ok": False, "error": "条目必须是对象"}
+                    return {"ok": False, "error": "条目须为对象"}
                 raw_item = dict(raw_item)
                 raw_id = str(raw_item.get("id") or "").strip()
                 if raw_id and not _fx.valid_id(raw_id):
@@ -3950,7 +3950,7 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
 
         raw_body_item = body.get("item")
         if not isinstance(raw_body_item, dict):
-            return {"ok": False, "error": "条目必须是对象"}
+            return {"ok": False, "error": "条目须为对象"}
         raw_item = dict(raw_body_item)
         raw_id = str(raw_item.get("id") or "").strip()
         try:
