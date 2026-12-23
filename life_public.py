@@ -4,7 +4,7 @@
 - 只读：不写 life_state、不触发 notes/commitments 同步、不改临时事件文件；
 - 不暴露内部 store key / 临时文件 hash / 账号目录拼接；
 - 有效日程按与注入一致的优先级合并：
-  固定式（该日有区块） > 本频道 override > 全局日计划；
+  固定式（该日模式=fixed，没填的区块就是空日程） > 本频道 override > 全局日计划；
 - 临时事件在当前存储状态下附加返回，不把它们混进 base segments；
 - 返回值带 version，后续调整字段时按版本兼容。
 
@@ -203,7 +203,7 @@ async def get_effective_day(chat_key: str = "", date_value: Optional[str] = None
         plan_source = ""
         summary = ""
         segments: List[Dict[str, Any]] = []
-        if fx_blocks:
+        if _fixed.is_fixed_day(fx, day_obj):
             source = "fixed"
             segments = _fixed_segments(fx_blocks)
         else:
@@ -260,7 +260,7 @@ async def get_effective_day(chat_key: str = "", date_value: Optional[str] = None
         block = ""
         try:
             if day_key == now_dt.date().isoformat():
-                if fx_blocks:
+                if _fixed.is_fixed_day(fx, day_obj):
                     block = _fixed.render_block(_fixed.current_blocks(fx_blocks, now_dt))
                 else:
                     st2 = _life.DayState.from_json(state.to_json())

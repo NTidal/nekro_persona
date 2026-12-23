@@ -49,6 +49,12 @@ def _item(**over):
     return item
 
 
+def _modes(fixed_weekdays=()):
+    """文档里的星期模式：给定星期几为 fixed，其余 auto。"""
+    fixed = set(int(x) for x in fixed_weekdays)
+    return {str(w): ("fixed" if w in fixed else "auto") for w in range(7)}
+
+
 class _TempDirCase(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -69,26 +75,30 @@ class TestLoadRuntimeTolerance(_TempDirCase):
     """load() 保留运行时容错：任何损坏都回落为空文档，不抛异常。"""
 
     def test_missing_file_returns_empty_doc(self):
-        self.assertEqual(FX.load(self.data_dir), {"version": 1, "items": []})
+        self.assertEqual(FX.load(self.data_dir),
+                         {"version": 1, "items": [], "weekday_modes": _modes()})
 
     def test_corrupt_json_falls_back_to_empty_doc(self):
         self._write("{not json")
-        self.assertEqual(FX.load(self.data_dir), {"version": 1, "items": []})
+        self.assertEqual(FX.load(self.data_dir),
+                         {"version": 1, "items": [], "weekday_modes": _modes()})
 
     def test_bad_root_falls_back_to_empty_doc(self):
         for text in ("[]", '"x"', "1", "null"):
             with self.subTest(text=text):
                 self._write(text)
-                self.assertEqual(FX.load(self.data_dir), {"version": 1, "items": []})
+                self.assertEqual(FX.load(self.data_dir),
+                                 {"version": 1, "items": [], "weekday_modes": _modes()})
 
     def test_bad_items_is_coerced_to_empty_list(self):
         self._write(json.dumps({"version": 3, "items": {"a": 1}}))
         d = FX.load(self.data_dir)
-        self.assertEqual(d, {"version": 3, "items": []})
+        self.assertEqual(d, {"version": 3, "items": [], "weekday_modes": _modes()})
 
     def test_bad_utf8_falls_back_to_empty_doc(self):
         self._write_bytes(b"\xff\xfe\x00")
-        self.assertEqual(FX.load(self.data_dir), {"version": 1, "items": []})
+        self.assertEqual(FX.load(self.data_dir),
+                         {"version": 1, "items": [], "weekday_modes": _modes()})
 
     def test_valid_doc_round_trips(self):
         doc = {
@@ -110,14 +120,16 @@ class TestLoadRuntimeTolerance(_TempDirCase):
             ],
         }
         self._write(json.dumps(doc, ensure_ascii=False))
-        self.assertEqual(FX.load(self.data_dir), doc)
+        expected = dict(doc, weekday_modes=_modes([0, 2, 4]))
+        self.assertEqual(FX.load(self.data_dir), expected)
 
 
 class TestLoadStrict(_TempDirCase):
     """load_strict() 供 WebUI fail closed：不存在=空文档，损坏=ValueError。"""
 
     def test_missing_file_returns_empty_doc(self):
-        self.assertEqual(FX.load_strict(self.data_dir), {"version": 1, "items": []})
+        self.assertEqual(FX.load_strict(self.data_dir),
+                         {"version": 1, "items": [], "weekday_modes": _modes()})
 
     def test_valid_doc_is_returned(self):
         doc = {
@@ -125,13 +137,15 @@ class TestLoadStrict(_TempDirCase):
             "items": [{"id": "fx_0123abcd", "doing": "自习", "weekdays": [0], "start": "09:00", "end": "10:00"}],
         }
         self._write(json.dumps(doc, ensure_ascii=False))
-        self.assertEqual(FX.load_strict(self.data_dir), doc)
+        self.assertEqual(FX.load_strict(self.data_dir), dict(doc, weekday_modes=_modes([0])))
 
     def test_missing_version_and_items_use_defaults(self):
         self._write("{}")
-        self.assertEqual(FX.load_strict(self.data_dir), {"version": 1, "items": []})
+        self.assertEqual(FX.load_strict(self.data_dir),
+                         {"version": 1, "items": [], "weekday_modes": _modes()})
         self._write(json.dumps({"version": 2}))
-        self.assertEqual(FX.load_strict(self.data_dir), {"version": 2, "items": []})
+        self.assertEqual(FX.load_strict(self.data_dir),
+                         {"version": 2, "items": [], "weekday_modes": _modes()})
 
     def test_corrupt_json_raises_value_error(self):
         for text in ("", "{", "[1, 2]", "{\"items\": [}", "not json"):
@@ -290,12 +304,12 @@ class TestSave(_TempDirCase):
         doc = {"version": 1, "items": [{"id": "fx_0123abcd", "doing": "自习"}]}
         result = FX.save(self.data_dir, doc)
         self.assertIs(result, True)
-        self.assertEqual(FX.load_strict(self.data_dir), doc)
+        self.assertEqual(FX.load_strict(self.data_dir), dict(doc, weekday_modes=_modes()))
         self.assertFalse(self.file.with_suffix(".tmp").exists())
 
         doc2 = {"version": 1, "items": []}
         self.assertIs(FX.save(self.data_dir, doc2), True)
-        self.assertEqual(FX.load_strict(self.data_dir), doc2)
+        self.assertEqual(FX.load_strict(self.data_dir), dict(doc2, weekday_modes=_modes()))
         self.assertFalse(self.file.with_suffix(".tmp").exists())
 
     def test_save_serialization_failure_returns_false_and_keeps_old_file(self):
@@ -303,14 +317,14 @@ class TestSave(_TempDirCase):
         self.assertIs(FX.save(self.data_dir, old), True)
         bad = {"version": 1, "items": [], "boom": object()}
         self.assertIs(FX.save(self.data_dir, bad), False)
-        self.assertEqual(FX.load_strict(self.data_dir), old)
+        self.assertEqual(FX.load_strict(self.data_dir), dict(old, weekday_modes=_modes()))
 
     def test_save_replace_failure_returns_false_and_keeps_old_file(self):
         old = {"version": 1, "items": [{"id": "fx_0123abcd", "doing": "旧"}]}
         self.assertIs(FX.save(self.data_dir, old), True)
         with mock.patch.object(Path, "replace", side_effect=OSError("boom")):
             self.assertIs(FX.save(self.data_dir, {"version": 1, "items": []}), False)
-        self.assertEqual(FX.load_strict(self.data_dir), old)
+        self.assertEqual(FX.load_strict(self.data_dir), dict(old, weekday_modes=_modes()))
 
     def test_save_directory_failure_returns_false_without_raising(self):
         with tempfile.TemporaryDirectory() as td:
@@ -470,3 +484,44 @@ class TestBlocksAndRender(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWeekdayModes(_TempDirCase):
+    """weekday_modes：auto（自然生成）/ fixed（整天固定，未填即空）。"""
+
+    def test_missing_field_migrates_from_items(self):
+        doc = {"version": 1, "items": [
+            {"id": "fx_0123abcd", "doing": "自习", "weekdays": [0, 3], "enabled": True},
+            {"id": "fx_89abcdef", "doing": "旧区块", "weekdays": [5], "enabled": False},
+        ]}
+        self._write(json.dumps(doc, ensure_ascii=False))
+        d = FX.load(self.data_dir)
+        self.assertEqual(d["weekday_modes"], _modes([0, 3]))
+        self.assertTrue(FX.is_fixed_day(d, date(2026, 12, 21)))   # 周一
+        self.assertFalse(FX.is_fixed_day(d, date(2026, 12, 22)))  # 周二
+
+    def test_explicit_auto_ignores_blocks(self):
+        doc = {"version": 1, "weekday_modes": _modes(), "items": [
+            {"id": "fx_0123abcd", "doing": "自习", "weekdays": [0], "enabled": True}]}
+        self._write(json.dumps(doc, ensure_ascii=False))
+        d = FX.load_strict(self.data_dir)
+        self.assertFalse(FX.is_fixed_day(d, date(2026, 12, 21)))
+        self.assertEqual(FX.mode_for(d, date(2026, 12, 21)), "auto")
+
+    def test_set_mode_persists_and_normalizes(self):
+        doc = {"version": 1, "items": []}
+        self._write(json.dumps(doc, ensure_ascii=False))
+        d = FX.load_strict(self.data_dir)
+        modes = FX.set_mode(d, 2, "fixed")
+        self.assertEqual(modes["2"], "fixed")
+        self.assertEqual(sorted(modes), [str(w) for w in range(7)])
+        self.assertTrue(FX.save(self.data_dir, d))
+        again = FX.load_strict(self.data_dir)
+        self.assertEqual(FX.mode_for(again, date(2026, 12, 23)), "fixed")
+
+    def test_set_mode_rejects_bad_input(self):
+        d = {"version": 1, "items": []}
+        with self.assertRaises(ValueError):
+            FX.set_mode(d, 0, "weird")
+        with self.assertRaises(ValueError):
+            FX.set_mode(d, 7, "auto")

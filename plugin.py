@@ -73,7 +73,7 @@ plugin = NekroPlugin(
     name="人格记忆",
     module_name="nekro_persona",
     description="三档背景记忆（常驻身份 / 按需往事 / 世界知识）+ 好感度解锁门控 + tier4 生长层（身份锚点 / 频道笔记）+ 种子/生长导出分离",
-    version="2.9.1",
+    version="2.9.2",
     author="NTidal",
     url="https://github.com/NTidal/nekro_persona",
     i18n_name=i18n.i18n_text(
@@ -1693,10 +1693,10 @@ async def _life_temp_rewrite(chat_key: str, event: dict) -> dict:
     event_snap = persona_life_temp.event_snapshot(event)
     try:
         data_dir = plugin.get_plugin_data_dir()
-        # 固定式日程日：该天不使用自动生成日程，覆写自动日程没有意义
+        # 该天模式=固定：不使用自动生成日程，覆写自动日程没有意义
         try:
             from datetime import date as _date
-            if persona_life_fixed.blocks_for(
+            if persona_life_fixed.is_fixed_day(
                     persona_life_fixed.load(data_dir), _date.fromisoformat(date_key)):
                 return {"ok": False, "skipped": "固定式日程生效中，不覆写自动日程"}
         except ValueError:
@@ -1820,8 +1820,9 @@ async def _life_temp_evaluate(_ctx: schemas.AgentCtx, item: dict, *,
             fx = persona_life_fixed.load(data_dir)
             fx_blocks = persona_life_fixed.blocks_for(fx, day_obj)
         except Exception:  # noqa: BLE001
+            fx = {}
             fx_blocks = []
-        if fx_blocks:
+        if persona_life_fixed.is_fixed_day(fx, day_obj):
             for b in fx_blocks:
                 segments.append((int(b.get("start_min") or 0),
                                  int(b.get("end_min") or 0),
@@ -4827,8 +4828,9 @@ async def persona_prompt(_ctx: schemas.AgentCtx) -> str:
                     _score_hint, _mood_hint = int(_p.score), int(_p.mood)
             except Exception:  # noqa: BLE001
                 pass
-            # 固定式：当天若有手工填入的周期区块，**不再使用生成日程**，
-            # 只在"此刻落在某个区块内"时注入；没落在任何区块 → 不注入。
+            # 固定式：当天模式=固定时，**不再使用生成日程**，只在"此刻落在某个
+            # 区块内"时注入；没落在任何区块（含完全没填）→ 不注入。模式=自动
+            # 时固定区块整个不生效，哪怕这天分配了区块也照常走生成日程。
             # 临时事件（会话隔离）：本会话自己的事件 / 改写后的日程
             try:
                 await _life_sync_channel(_ctx.chat_key)
@@ -4848,8 +4850,8 @@ async def persona_prompt(_ctx: schemas.AgentCtx) -> str:
             except Exception:  # noqa: BLE001
                 _lt_override = None
             _fx = persona_life_fixed.load(_lt_data_dir)
-            _fx_today = persona_life_fixed.blocks_for(_fx)
-            if _fx_today:
+            if persona_life_fixed.is_fixed_day(_fx):
+                _fx_today = persona_life_fixed.blocks_for(_fx)
                 life_block = persona_life_fixed.render_block(
                     persona_life_fixed.current_blocks(_fx_today))
             else:

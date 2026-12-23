@@ -3700,11 +3700,12 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
         return {
             "items": d.get("items") or [],
             "today": today,
+            "modes": d.get("weekday_modes") or {},
             "now": _fx.current_blocks(today),
             "block": _fx.render_block(_fx.current_blocks(today)),
         }
 
-    @router.post("/api/life_fixed", summary="固定式日程：新增/修改/删除周期区块")
+    @router.post("/api/life_fixed", summary="固定式日程：新增/修改/删除周期区块，或设置某星期几的自动/固定模式")
     async def api_life_fixed_post(request: Request) -> Dict[str, Any]:
         _check_key(request)
         from . import life_fixed as _fx
@@ -3744,6 +3745,20 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
                                 return {"ok": False, "error": "保存失败"}
                             return {"ok": True, "enabled": x["enabled"]}
                     return {"ok": False, "error": "没找到该条目"}
+
+                if op == "set_mode":
+                    try:
+                        weekday = int(body.get("weekday"))
+                    except (TypeError, ValueError):
+                        return {"ok": False, "error": "weekday 必须是 0-6 的整数"}
+                    mode = str(body.get("mode") or "").strip().lower()
+                    try:
+                        modes = _fx.set_mode(d, weekday, mode)
+                    except ValueError as exc:
+                        return {"ok": False, "error": str(exc)}
+                    if not _fx.save(data_dir, d):
+                        return {"ok": False, "error": "保存失败"}
+                    return {"ok": True, "modes": modes}
 
                 raw_item = body.get("item")
                 if not isinstance(raw_item, dict):

@@ -1,477 +1,7 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark" data-build="20261221-layout1"><head>
-<meta charset="UTF-8"><style id="qw-theme">:root {
-  --color-bg: #121218 !important;
-  --color-text: #e4e4ed !important;
-  --chat-column-base: 720px !important;
-  --chat-column-max: 720px !important;
-  --color-navbar-bg: #1a1a24 !important;
-  --color-navbar-fg: #e4e4ed !important;
-  --color-navbar-divider: #ffffff1f !important;
-  --color-leftnav-bg: #1a1a24 !important;
-  --color-bg-chat-view: #121218 !important;
-  --color-bg-secondary: #1a1a24 !important;
-  --color-bg-tertiary: #1e1e2a !important;
-  --color-bg-hover: #2a2a38 !important;
-  --color-surface: #1e1e2a !important;
-  --color-surface-hover: #2a2a38 !important;
-  --color-surface-active: #353546 !important;
-  --color-border: #ffffff1f !important;
-  --color-border-light: #ffffff0f !important;
-  --color-border-strong: #3a3a4e !important;
-  --background-toggle-off-default: #fff0 !important;
-  --color-primary: #8575ff !important;
-  --color-primary-dark: #4200db !important;
-  --color-primary-light: #8575ff !important;
-  --color-primary-bg: color-mix(in srgb, #8575ff 15%, transparent) !important;
-  --color-primary-hover-border: #4200db !important;
-  --color-nav-icon-active: #8575ff !important;
-  --color-nav-hover-border: #8575ff !important;
-  --color-primary-alpha-3: color-mix(in srgb, #8575ff 3%, transparent) !important;
-  --color-primary-alpha-5: color-mix(in srgb, #8575ff 5%, transparent) !important;
-  --color-primary-alpha-8: color-mix(in srgb, #8575ff 8%, transparent) !important;
-  --color-primary-alpha-12: color-mix(in srgb, #8575ff 12%, transparent) !important;
-  --color-primary-alpha-15: color-mix(in srgb, #8575ff 15%, transparent) !important;
-  --color-primary-alpha-20: color-mix(in srgb, #8575ff 20%, transparent) !important;
-  --color-primary-alpha-25: color-mix(in srgb, #8575ff 25%, transparent) !important;
-  --color-primary-alpha-30: color-mix(in srgb, #8575ff 30%, transparent) !important;
-  --color-primary-alpha-40: color-mix(in srgb, #8575ff 40%, transparent) !important;
-  --color-primary-alpha-50: color-mix(in srgb, #8575ff 50%, transparent) !important;
-  --color-primary-alpha-60: color-mix(in srgb, #8575ff 60%, transparent) !important;
-  --color-primary-subtle: color-mix(in srgb, #8575ff 25%, transparent) !important;
-  --color-primary-border: color-mix(in srgb, #8575ff 50%, transparent) !important;
-  --color-focus-ring: #8575ff !important;
-  --color-sidebar-hover: color-mix(in srgb, #8575ff 15%, transparent) !important;
-  --color-sidebar-hover-solid: color-mix(in srgb, #8575ff 12%, #121218) !important;
-  --block-selection-outline-offset: 2px !important;
-  --color-accent: #8575ff !important;
-  --color-accent-foreground: #8575ff !important;
-  --color-accent-dark: #4200db !important;
-  --color-accent-light: color-mix(in srgb, #8575ff 15%, transparent) !important;
-  --color-accent-inverse: #fff !important;
-  --color-link: #8575ff !important;
-  --color-brand-ai-gradient-start: #6842ff !important;
-  --color-brand-ai-gradient-mid: #d600ba !important;
-  --color-brand-ai-gradient-end: #ff4b14 !important;
-  --color-brand-kiro: #9147ff !important;
-  --color-primary-gradient-end: color-mix(in srgb, #8575ff 35%, transparent) !important;
-  --color-primary-bg-solid: #1a1530 !important;
-  --color-user-bubble: #333843 !important;
-  --color-user-bubble-text: #e4e4ed !important;
-  --color-text-secondary: #a0a0b4 !important;
-  --color-text-tertiary: #8a8a9a !important;
-  --color-text-muted: #8a8a9a !important;
-  --color-text-on-primary: #fff !important;
-  --color-success: #4ade80 !important;
-  --color-success-dark: #00802f !important;
-  --color-success-light: #d9ffd6 !important;
-  --color-success-hover: #005c26 !important;
-  --color-success-bg: #1c2c22 !important;
-  --color-success-border: #0e3d1c !important;
-  --color-success-foreground: #4ade80 !important;
-  --color-success-dark-foreground: #00802f !important;
-  --color-success-text: #4ade80 !important;
-  --color-error: #ff6b6b !important;
-  --color-error-dark: #db0000 !important;
-  --color-error-light: #ffe0e0 !important;
-  --color-error-hover: #3b1a24 !important;
-  --color-error-bg: #3b1a24 !important;
-  --color-error-border: #5e1a24 !important;
-  --color-error-active-border: #db0000 !important;
-  --color-error-foreground: #ff6b6b !important;
-  --color-error-dark-foreground: #db0000 !important;
-  --color-error-inverse: #fff !important;
-  --color-error-text: #ff6b6b !important;
-  --color-warning: #fbbf24 !important;
-  --color-warning-dark: #573a00 !important;
-  --color-warning-light: #fffbbd !important;
-  --color-warning-hover: #db9200 !important;
-  --color-warning-bg: #3d3520 !important;
-  --color-warning-border: #5e4a1a !important;
-  --color-warning-foreground: #fbbf24 !important;
-  --color-warning-dark-foreground: #573a00 !important;
-  --color-warning-inverse: #573a00 !important;
-  --color-surface-warning: #fffbbd !important;
-  --color-text-warning: #573a00 !important;
-  --color-info: #60a5fa !important;
-  --color-info-dark: #006ce0 !important;
-  --color-info-light: #d1f1ff !important;
-  --color-info-hover: #003b8f !important;
-  --color-info-bg: #1a2a42 !important;
-  --color-info-border: #0f3d6e !important;
-  --color-info-foreground: #60a5fa !important;
-  --color-info-dark-foreground: #002a66 !important;
-  --color-info-inverse: #fff !important;
-  --color-overlay: #000000b3 !important;
-  --color-shadow: #0000004d !important;
-  --color-hover: #ffffff0d !important;
-  --color-tooltip-bg: #1e1e2af2 !important;
-  --color-tooltip-text: #e4e4ed !important;
-  --color-voice-purple: #8575ff !important;
-  --color-voice-purple-dark: #4200db !important;
-  --color-voice-purple-light: #8575ff !important;
-  --color-voice-red: #ff6b6b !important;
-  --color-voice-red-dark: #db0000 !important;
-  --color-voice-amber: #fbbf24 !important;
-  --color-voice-purple-glow: #8575ff66 !important;
-  --color-voice-red-glow: #db000066 !important;
-  --font-sans: "Amazon Ember", "Helvetica Neue", "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
-  --font-mono: "SF Mono", "Monaco", "Menlo", "Consolas", monospace !important;
-  --text-2xs: .5625rem !important;
-  --text-xs: .625rem !important;
-  --text-sm: .6875rem !important;
-  --text-base: .75rem !important;
-  --text-md: .8125rem !important;
-  --text-lg: .875rem !important;
-  --text-xl: 1rem !important;
-  --text-2xl: 1.125rem !important;
-  --text-3xl: 1.25rem !important;
-  --text-4xl: 1.5rem !important;
-  --text-5xl: 2rem !important;
-  --spacing-1: calc(.25rem * 1) !important;
-  --spacing-1-5: calc(.25rem * 1.5) !important;
-  --spacing-2: calc(.25rem * 2) !important;
-  --spacing-3: calc(.25rem * 3) !important;
-  --spacing-4: calc(.25rem * 4) !important;
-  --spacing-5: calc(.25rem * 5) !important;
-  --spacing-6: calc(.25rem * 6) !important;
-  --spacing-7: calc(.25rem * 7) !important;
-  --spacing-8: calc(.25rem * 8) !important;
-  --spacing-9: calc(.25rem * 9) !important;
-  --spacing-10: calc(.25rem * 10) !important;
-  --border-radius-rounded-lg: 8px !important;
-  --radius-sm: 6px !important;
-  --radius-md: 10px !important;
-  --radius-card: 12px !important;
-  --radius-lg: 16px !important;
-  --radius-pill: 8px !important;
-  --shadow-sm: 0 1px 2px #0003 !important;
-  --shadow-md: 0 4px 12px #0000004d !important;
-  --shadow-lg: 0 4px 16px 4px #0006, 0 2px 6px 1px #0006 !important;
-  --color-success-bg-solid: #1a3d28 !important;
-  --color-error-bg-solid: #4a2028 !important;
-  --color-error-border-solid: #5e1a24 !important;
-  --color-warning-bg-solid: #4a3a1e !important;
-  --color-warning-text: #fbbf24 !important;
-  --color-info-bg-solid: #1a3050 !important;
-  --color-info-bg-solid-alt: #222240 !important;
-  --color-info-text: #60a5fa !important;
-  --color-info-text-alt: #818cf8 !important;
-  --color-emerald: #34d399 !important;
-  --color-teal: #5eead4 !important;
-  --color-code-bg: #1e1e2a !important;
-  --color-code-header-bg: #252535 !important;
-  --color-code-text: #e4e4ed !important;
-  --color-code-border: #2e2e3e !important;
-  --color-code-muted: #6e6e82 !important;
-  --color-inline-code-bg: #1e1e2a !important;
-  --color-inline-code-text: #e4e4ed !important;
-  --color-inline-code-border: #2e2e3e !important;
-  --color-scrollbar-thumb: #3a3a4e !important;
-  --color-scrollbar-track: transparent !important;
-  --qs-data-cat-01: #6366f1 !important;
-  --qs-data-cat-02: #f59e0b !important;
-  --qs-data-cat-03: #06b6d4 !important;
-  --qs-data-cat-04: #a78bfa !important;
-  --qs-data-cat-05: #22c55e !important;
-  --qs-data-cat-06: #0284c7 !important;
-  --qs-data-cat-07: #e879f9 !important;
-  --qs-data-cat-08: #a3e635 !important;
-  --qs-data-cat-09: #60a5fa !important;
-  --qs-data-cat-10: #f9a8d4 !important;
-  --qs-data-cat-11: #f97316 !important;
-  --qs-data-cat-12: #5eead4 !important;
-  --qs-data-cat-other: #a3a3a3 !important;
-  --qs-content: #06080b !important;
-  --qs-main: #131920 !important;
-  --qs-primary-foreground: #f9f9fb !important;
-  --qs-secondary-foreground: #b4b4bb !important;
-  --qs-tertiary-foreground: #8a8a9a !important;
-  --qs-placeholder-foreground: #b4b4bb !important;
-  --qs-divider: #333843 !important;
-  --qs-default-border: #8c8c94 !important;
-  --qs-neutral-soft: #656871 !important;
-  --qs-neutral-gray-50: #1e1e2a !important;
-  --qs-tertiary-background: #1e1e2a !important;
-  --qs-action-hover: #1b232d !important;
-  --qs-primary-default: #8575ff !important;
-  --qs-primary-dark: #d2ccff !important;
-  --qs-primary-medium: #b2a8ff !important;
-  --qs-primary-light: #1b0051 !important;
-  --qs-primary-inverse: #06080b !important;
-  --qs-success-default: #2bb534 !important;
-  --qs-success-dark: #aeffa8 !important;
-  --qs-success-light: #001708 !important;
-  --qs-error-default: #ff7a7a !important;
-  --qs-error-dark: #ffe0e0 !important;
-  --qs-warning-default: #ffe347 !important;
-  --qs-warning-dark: #fffbbd !important;
-  --qs-warning-light: #271a00 !important;
-  --qs-info-default: #42b4ff !important;
-  --qs-info-dark: #b8e7ff !important;
-  --safe-top: 0px !important;
-  --safe-bottom: 0px !important;
-  --safe-left: 0px !important;
-  --safe-right: 0px !important;
-  --qs-action-active: #1b0051 !important;
-  --qs-action-active-hover: #35009e !important;
-  --qs-action-disabled: #1b232d !important;
-  --qs-active-border: #8575ff !important;
-  --qs-application-navbar: #8575ff !important;
-  --qs-application-navbar-dark: #d2ccff !important;
-  --qs-application-navbar-foreground: #06080b !important;
-  --qs-application-navbar-light: #1b0051 !important;
-  --qs-automation-dark: #ffccf8 !important;
-  --qs-automation-default: #ff57e9 !important;
-  --qs-automation-light: #1a0015 !important;
-  --qs-automation-medium: #d600ba !important;
-  --qs-automation-soft: #660052 !important;
-  --qs-avatar-blue-bg: #000e23 !important;
-  --qs-avatar-blue-fg: #b8e7ff !important;
-  --qs-avatar-fuchsia-bg: #19001d !important;
-  --qs-avatar-fuchsia-fg: #f8c7ff !important;
-  --qs-avatar-green-bg: #001708 !important;
-  --qs-avatar-green-fg: #aeffa8 !important;
-  --qs-avatar-neutral-bg: #333843 !important;
-  --qs-avatar-neutral-fg: #f9f9fb !important;
-  --qs-avatar-orange-bg: #2b0a00 !important;
-  --qs-avatar-orange-fg: #ffc0ad !important;
-  --qs-avatar-pink-bg: #1a0015 !important;
-  --qs-avatar-pink-fg: #ffccf8 !important;
-  --qs-avatar-primary-bg: #1b0051 !important;
-  --qs-avatar-primary-fg: #d2ccff !important;
-  --qs-avatar-red-bg: #370000 !important;
-  --qs-avatar-red-fg: #ffe0e0 !important;
-  --qs-avatar-violet-bg: #180030 !important;
-  --qs-avatar-violet-fg: #e8d1ff !important;
-  --qs-avatar-yellow-bg: #271a00 !important;
-  --qs-avatar-yellow-fg: #fffbbd !important;
-  --qs-blue-100: #e2ebff !important;
-  --qs-blue-1000: #060d27 !important;
-  --qs-blue-200: #c2d5ff !important;
-  --qs-blue-300: #9fbdff !important;
-  --qs-blue-400: #7ea0fc !important;
-  --qs-blue-50: #fafbff !important;
-  --qs-blue-500: #517df6 !important;
-  --qs-blue-600: #2d5fe8 !important;
-  --qs-blue-700: #1d3cb9 !important;
-  --qs-blue-800: #162c85 !important;
-  --qs-blue-900: #102165 !important;
-  --qs-blue-950: #0b1746 !important;
-  --qs-brand: #06080b !important;
-  --qs-brand-foreground: #f9f9fb !important;
-  --qs-brand-navbar: #f9f9fb !important;
-  --qs-brand-navbar-dark: #fff !important;
-  --qs-brand-navbar-foreground: #06080b !important;
-  --qs-brand-navbar-light: #333843 !important;
-  --qs-coachmark: #42b4ff !important;
-  --qs-connection-dark: #ffc0ad !important;
-  --qs-connection-default: #ff6a3d !important;
-  --qs-connection-light: #2b0a00 !important;
-  --qs-connection-soft: #661800 !important;
-  --qs-content-inverse: #dedee3 !important;
-  --qs-content-inverse-active: #f9f9fb !important;
-  --qs-contrast-foreground: #f9f9fb !important;
-  --qs-control-selected-bg: #8575ff !important;
-  --qs-control-selected-hover-bg: #d2ccff !important;
-  --qs-darkpurple1-100: #eee1ef !important;
-  --qs-darkpurple1-1000: #130b14 !important;
-  --qs-darkpurple1-200: #dcc0dd !important;
-  --qs-darkpurple1-300: #c99ecc !important;
-  --qs-darkpurple1-400: #b57ab8 !important;
-  --qs-darkpurple1-50: #f8f2f8 !important;
-  --qs-darkpurple1-500: #97529b !important;
-  --qs-darkpurple1-600: #754078 !important;
-  --qs-darkpurple1-700: #542e57 !important;
-  --qs-darkpurple1-800: #472749 !important;
-  --qs-darkpurple1-900: #341c35 !important;
-  --qs-darkpurple1-950: #241325 !important;
-  --qs-darkpurple2-100: #f1e3fc !important;
-  --qs-darkpurple2-1000: #1b042f !important;
-  --qs-darkpurple2-200: #e7d0fb !important;
-  --qs-darkpurple2-300: #d6b0f8 !important;
-  --qs-darkpurple2-400: #be81f3 !important;
-  --qs-darkpurple2-50: #f8f1fe !important;
-  --qs-darkpurple2-500: #a652ef !important;
-  --qs-darkpurple2-600: #8e24eb !important;
-  --qs-darkpurple2-700: #7413c9 !important;
-  --qs-darkpurple2-800: #580e98 !important;
-  --qs-darkpurple2-900: #36095d !important;
-  --qs-darkpurple2-950: #260642 !important;
-  --qs-data-categorical-01: #6366f1 !important;
-  --qs-data-categorical-02: #f59e0b !important;
-  --qs-data-categorical-03: #06b6d4 !important;
-  --qs-data-categorical-04: #a78bfa !important;
-  --qs-data-categorical-05: #22c55e !important;
-  --qs-data-categorical-06: #0284c7 !important;
-  --qs-data-categorical-07: #e879f9 !important;
-  --qs-data-categorical-08: #a3e635 !important;
-  --qs-data-categorical-09: #60a5fa !important;
-  --qs-data-categorical-10: #f9a8d4 !important;
-  --qs-data-categorical-11: #f97316 !important;
-  --qs-data-categorical-12: #5eead4 !important;
-  --qs-data-categorical-other: #a3a3a3 !important;
-  --qs-data-divergent-negative: #fb923c !important;
-  --qs-data-divergent-positive: #818cf8 !important;
-  --qs-data-divergent-red-green-negative: #f87171 !important;
-  --qs-data-divergent-red-green-positive: #4ade80 !important;
-  --qs-data-missing: #404040 !important;
-  --qs-data-sentiment-neutral: #a3a3a3 !important;
-  --qs-data-sentiment-warning: #ffe347 !important;
-  --qs-data-sequential-duochromatic-high: #6366f1 !important;
-  --qs-data-sequential-duochromatic-low: #ddd6fe !important;
-  --qs-data-sequential-monochromatic-high: #818cf8 !important;
-  --qs-default-badge: #656871 !important;
-  --qs-default-badge-dot: #b4b4bb !important;
-  --qs-dimension: #8575ff !important;
-  --qs-dimension-experimental: #8575ff !important;
-  --qs-dimension-experimental-foreground: #8575ff !important;
-  --qs-dimension-foreground: #06080b !important;
-  --qs-disabled: #8c8c94 !important;
-  --qs-disabled-border: #333843 !important;
-  --qs-disabled-foreground: #656871 !important;
-  --qs-divider-light: #1b232d !important;
-  --qs-error-active-border: #ff7a7a !important;
-  --qs-error-border: #370000 !important;
-  --qs-error-foreground: #ff7a7a !important;
-  --qs-error-inverse: #06080b !important;
-  --qs-error-light: #370000 !important;
-  --qs-error-medium: #ff9e9e !important;
-  --qs-error-soft: #700000 !important;
-  --qs-focus-offset: 1px !important;
-  --qs-font-base-letter-spacing: .15px !important;
-  --qs-font-display: "Amazon Ember", "Helvetica Neue", "Segoe UI", Helvetica, Arial, sans-serif !important;
-  --qs-font-family: "Amazon Ember", "Helvetica Neue", "Segoe UI", Helvetica, Arial, sans-serif !important;
-  --qs-font-sans: "Amazon Ember", "Helvetica Neue", "Segoe UI", Helvetica, Arial, sans-serif !important;
-  --qs-gradient-automation-light-stop: #1a0015 !important;
-  --qs-gradient-automation-medium-stop: #d600ba !important;
-  --qs-gradient-automation-stop: #ff57e9 !important;
-  --qs-gradient-connection-light-stop: #2b0a00 !important;
-  --qs-gradient-connection-stop: #ff6a3d !important;
-  --qs-gradient-insight-light-stop: #19001d !important;
-  --qs-gradient-insight-stop: #ec70ff !important;
-  --qs-gradient-visualization-light-stop: #180030 !important;
-  --qs-gradient-visualization-stop: #bf80ff !important;
-  --qs-green-100: #ccffd8 !important;
-  --qs-green-1000: #001409 !important;
-  --qs-green-200: #a9efba !important;
-  --qs-green-300: #84d39a !important;
-  --qs-green-400: #71c68c !important;
-  --qs-green-50: #f0fff3 !important;
-  --qs-green-500: #5bbe7a !important;
-  --qs-green-600: #3c955a !important;
-  --qs-green-700: #227340 !important;
-  --qs-green-800: #00441f !important;
-  --qs-green-900: #003317 !important;
-  --qs-green-950: #002410 !important;
-  --qs-grid-gap: 16px !important;
-  --qs-grid-gap-xl: 24px !important;
-  --qs-hero-banner-button-hover: color-mix(in srgb, #06080b, transparent 60%) !important;
-  --qs-hover-border: #dedee3 !important;
-  --qs-info-inverse: #06080b !important;
-  --qs-info-light: #000e23 !important;
-  --qs-info-medium: #75cfff !important;
-  --qs-info-soft: #002a66 !important;
-  --qs-insight-dark: #f8c7ff !important;
-  --qs-insight-default: #ec70ff !important;
-  --qs-insight-light: #19001d !important;
-  --qs-insight-soft: #590066 !important;
-  --qs-main-foreground: #f9f9fb !important;
-  --qs-main-secondary-foreground: #b4b4bb !important;
-  --qs-measure: #2bb534 !important;
-  --qs-measure-experimental: #ffe347 !important;
-  --qs-measure-experimental-foreground: #ffe347 !important;
-  --qs-measure-foreground: #06080b !important;
-  --qs-neutral-0: #fff !important;
-  --qs-neutral-100: #f5f3ef !important;
-  --qs-neutral-1000: #0b0a0a !important;
-  --qs-neutral-200: #ece9e4 !important;
-  --qs-neutral-300: #e2dfda !important;
-  --qs-neutral-400: #cdc9c1 !important;
-  --qs-neutral-50: #faf9f7 !important;
-  --qs-neutral-500: #adaaa3 !important;
-  --qs-neutral-600: #94918b !important;
-  --qs-neutral-700: #7d7a73 !important;
-  --qs-neutral-800: #5e5b56 !important;
-  --qs-neutral-900: #302f2c !important;
-  --qs-neutral-950: #151310 !important;
-  --qs-neutral-black: #fff !important;
-  --qs-neutral-dark: #dedee3 !important;
-  --qs-neutral-deep: #b4b4bb !important;
-  --qs-neutral-default: #333843 !important;
-  --qs-neutral-light: #1b232d !important;
-  --qs-neutral-lightest: #131920 !important;
-  --qs-neutral-medium: #8c8c94 !important;
-  --qs-neutral-strong: #f9f9fb !important;
-  --qs-neutral-white: #06080b !important;
-  --qs-overlay: color-mix(in srgb, #131920, transparent 50%) !important;
-  --qs-popover-border: #1b232d !important;
-  --qs-primary-inverse-foreground: #06080b !important;
-  --qs-primary-soft: #35009e !important;
-  --qs-progress-active: #8575ff !important;
-  --qs-red-100: #ffe4e1 !important;
-  --qs-red-1000: #240004 !important;
-  --qs-red-200: #ffc7c2 !important;
-  --qs-red-300: #ffa099 !important;
-  --qs-red-400: #eb6560 !important;
-  --qs-red-50: #fff6f5 !important;
-  --qs-red-500: #c33c38 !important;
-  --qs-red-600: #aa2b2b !important;
-  --qs-red-700: #8a0f0f !important;
-  --qs-red-800: #6e000d !important;
-  --qs-red-900: #57000a !important;
-  --qs-red-950: #3d0007 !important;
-  --qs-secondary: #333843 !important;
-  --qs-secondary-dark: #656871 !important;
-  --qs-secondary-light: #1b232d !important;
-  --qs-shadow: #00000029 !important;
-  --qs-shadow-lg: 0 4px 16px 4px #00000029, 0 2px 6px 1px #00000029 !important;
-  --qs-shadow-md: 0 0 2px 0 #00000029, 0 2px 8px 1px #00000029 !important;
-  --qs-shadow-pin-left: inset -4px 0 4px -4px #00000029 !important;
-  --qs-shadow-pin-right: inset 4px 0 4px -4px #00000029 !important;
-  --qs-shadow-sm: 0 0 2px 0 #00000029, 0 0 4px 0 #00000029 !important;
-  --qs-shadow-xl: 0 4px 8px 2px #00000029, 0 6px 20px 4px #00000029 !important;
-  --qs-spice: #ff9800 !important;
-  --qs-success-inverse: #06080b !important;
-  --qs-success-medium: #62ff57 !important;
-  --qs-success-soft: #00471e !important;
-  --qs-tag-default: #333843 !important;
-  --qs-tag-soft-border: #656871 !important;
-  --qs-toggle-tile-lg: calc(.25rem * 15) !important;
-  --qs-toggle-tile-md: calc(.25rem * 12) !important;
-  --qs-toggle-tile-sm: calc(.25rem * 8) !important;
-  --qs-transparent: transparent !important;
-  --qs-visualization-dark: #e8d1ff !important;
-  --qs-visualization-default: #bf80ff !important;
-  --qs-visualization-light: #180030 !important;
-  --qs-visualization-soft: #45008a !important;
-  --qs-warning-experimental: #ffe347 !important;
-  --qs-warning-experimental-light: #271a00 !important;
-  --qs-warning-experimental-light-foreground: #271a00 !important;
-  --qs-warning-inverse: #fffbbd !important;
-  --qs-warning-medium: #fef571 !important;
-  --qs-warning-soft: #855900 !important;
-  --qs-width-modal-lg: 1136px !important;
-  --qs-width-modal-md: 600px !important;
-  --qs-width-modal-sm: 384px !important;
-  --qs-yellow-100: #fff5cf !important;
-  --qs-yellow-1000: #1f1100 !important;
-  --qs-yellow-200: #ffe79e !important;
-  --qs-yellow-300: #fbd86f !important;
-  --qs-yellow-400: #facb3d !important;
-  --qs-yellow-50: #fffcf0 !important;
-  --qs-yellow-500: #e2ac36 !important;
-  --qs-yellow-600: #ca8d2b !important;
-  --qs-yellow-700: #9d672f !important;
-  --qs-yellow-800: #7a4c19 !important;
-  --qs-yellow-900: #522e00 !important;
-  --qs-yellow-950: #381f00 !important;
-  --qs-duration-reorder: .125s !important;
-  --qs-ease-reorder: ease-in-out !important;
-  --z-subtask-modal: 10000 !important;
-  --z-above-subtask-modal: 10001 !important;
-  --flow-size-overview-canvas-min-height: 480px !important;
-}</style>
+<html lang="zh-CN" data-theme="dark" data-build="20261221-layout1">
+<head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>人格记忆 · Persona Console</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%232f6f5e'/%3E%3Cpath d='M9 22V10h5.5a3.5 3.5 0 0 1 0 7H11m5 0 5.5 5' stroke='%23fffdf7' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -948,6 +478,10 @@ main { min-width: 0; padding: 32px 34px 70px; }
 .card-title { margin: 0; font-size: 14.5px; }
 .card-subtitle { margin-top: 2px; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
 .card-sub { margin: 3px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.65; }
+/* 「日程项」卡片里把「按星期重复」「只这一天」分成两段，而不是两张独立卡片——
+   强调它们本质上是同一份日程，只是重复方式不同。 */
+.schedule-sub-head { padding-bottom: 8px; border-bottom: 1px dashed var(--line); margin-bottom: 12px; }
+.schedule-sub-head h3 { margin: 0 0 2px; font-size: 13px; color: var(--text); }
 .card-head > * { min-width: 0; }
 .card-head > .toolbar { flex: 1 1 320px; }
 .card-head .search-wrap { min-width: min(180px, 100%); }
@@ -1230,6 +764,8 @@ input[type="range"]::-moz-range-track { height: 4px; border-radius: 4px; backgro
   margin-left: 4px;
 }
 .life-split { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 22px; }
+/* 时间轴与状态/这几天合并进同一张卡后，时间轴那栏需要比状态栏宽一些 */
+.life-timeline-split { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr); }
 .life-split-title {
   font-size: 11px;
   color: var(--text-mute);
@@ -1613,6 +1149,8 @@ dialog {
 }
 dialog::backdrop { background: rgba(20, 18, 14, 0.55); }
 [data-theme="dark"] dialog::backdrop { background: rgba(0, 0, 0, 0.66); }
+/* 固定区块弹窗把课程表也装进来了，比默认弹窗宽一点才放得下 7 天 x 24 小时的表格 */
+dialog.dlg-wide { width: min(760px, calc(100vw - 24px)); }
 .dialog-head {
   position: sticky;
   top: 0;
@@ -2897,38 +2435,93 @@ body.is-scrolling .dialog-foot {
   gap: 8px;
   margin-top: 10px;
 }
-.fx-week-tabs { margin-bottom: 10px; flex-wrap: wrap; }
-/* 固定式日程的时间轴视图：00:00~24:00 一条横条，色块=固定区块，空白=仍走自动日程 */
-.fx-timeline {
-  position: relative;
-  height: 52px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  overflow: hidden;
-}
-.fx-timeline-hours { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(24, 1fr); pointer-events: none; }
-.fx-timeline-hours span { border-left: 1px solid var(--line); opacity: 0.6; }
-.fx-timeline-hours span:first-child { border-left: none; }
-.fx-timeline-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted, #6b7280); margin: 3px 1px 10px; }
-.fx-seg, .fx-gap { position: absolute; top: 5px; bottom: 5px; border-radius: 6px; }
-.fx-seg {
-  display: flex; align-items: center;
-  padding: 0 7px;
+.fx-week-tabs { flex-wrap: wrap; }
+/* 固定式日程：课程表式周视图。横轴=星期，纵轴=00:00~24:00；色块=固定区块，空白=仍走自动日程 */
+.fx-week-grid-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.fx-week-grid { display: grid; grid-template-columns: 40px repeat(7, minmax(78px, 1fr)); min-width: 620px; }
+.fx-wg-corner { background: var(--surface-2); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); }
+.fx-wg-head {
+  padding: 6px 2px;
+  text-align: center;
   font-size: 11px;
+  color: var(--text-soft);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+.fx-wg-head.today { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.fx-wg-head:last-child, .fx-wg-col:last-child { border-right: none; }
+.fx-wg-hours { position: relative; border-right: 1px solid var(--line); background: var(--surface-2); }
+.fx-wg-hour-label {
+  position: absolute;
+  right: 4px;
+  transform: translateY(-50%);
+  font-size: 9px;
+  color: var(--muted, #6b7280);
+}
+.fx-wg-col {
+  position: relative;
+  border-right: 1px solid var(--line);
+  background-image: repeating-linear-gradient(to bottom, var(--line) 0, var(--line) 1px, transparent 1px, transparent calc(100% / 24));
+  opacity: 1;
+}
+.fx-wg-col.today { background-color: color-mix(in srgb, var(--accent) 4%, transparent); }
+.fx-wg-seg, .fx-wg-gap { position: absolute; left: 2px; right: 2px; }
+.fx-wg-seg {
+  border-radius: 5px;
   background: var(--accent-soft);
   border: 1px solid var(--accent-border);
   color: var(--text);
+  font-size: 10.5px;
+  line-height: 1.25;
+  padding: 2px 4px;
+  overflow: hidden;
   cursor: pointer;
 }
-.fx-seg:hover { filter: brightness(1.12); }
-.fx-seg.off { background: var(--surface-2); border-style: dashed; color: var(--text-mute); opacity: 0.75; }
-.fx-gap { cursor: pointer; }
-.fx-gap:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.fx-now-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--vermilion, #e5484d); pointer-events: none; }
+.fx-wg-seg:hover { filter: brightness(1.12); z-index: 2; }
+.fx-wg-seg.off { background: var(--surface-2); border-style: dashed; color: var(--text-mute); opacity: 0.75; }
+.fx-wg-gap { cursor: pointer; }
+.fx-wg-gap:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.fx-wg-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--vermilion, #e5484d); z-index: 3; pointer-events: none; }
+.fx-wg-now::before {
+  content: '';
+  position: absolute; left: -3px; top: -2.5px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--vermilion, #e5484d);
+}
+/* 表头里「自动/固定」模式切换的小按钮 */
+.fx-wg-mode-btn {
+  display: block;
+  margin: 4px auto 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 9.5px;
+  color: var(--text-mute);
+  cursor: pointer;
+}
+.fx-wg-mode-btn.fixed { background: var(--accent-soft); border-color: var(--accent-border); color: var(--text); }
+.fx-wg-mode-btn:hover { filter: brightness(1.08); }
+/* 自动模式整列：铺一层很淡的斜纹，和固定模式的实色块拉开视觉差异 */
+.fx-wg-col.auto-mode {
+  background-image:
+    repeating-linear-gradient(135deg, var(--surface-2) 0 6px, transparent 6px 12px),
+    repeating-linear-gradient(to bottom, var(--line) 0, var(--line) 1px, transparent 1px, transparent calc(100% / 24));
+}
+.fx-wg-auto-tag {
+  position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
+  font-size: 9px; color: var(--muted, #6b7280);
+  background: var(--surface); padding: 1px 5px; border-radius: 4px;
+  pointer-events: none; z-index: 1;
+}
+/* 自动模式这天身上挂着的区块：还在，但不生效，淡化+虚线和「已停用」区分开 */
+.fx-wg-seg.dormant {
+  opacity: 0.55;
+  border-style: dotted;
+  background: var(--surface);
+}
 .lt-grid {
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
 }
@@ -3043,8 +2636,8 @@ body.is-scrolling .dialog-foot {
   <div class="brand">
     <div class="brand-mark" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M5 19V5.5A1.5 1.5 0 0 1 6.5 4H15l4 4v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19Z"></path>
-        <path d="M9.5 12.5h5M9.5 16h3"></path>
+        <path d="M5 19V5.5A1.5 1.5 0 0 1 6.5 4H15l4 4v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19Z"/>
+        <path d="M9.5 12.5h5M9.5 16h3"/>
       </svg>
     </div>
     <div class="brand-copy">
@@ -3054,17 +2647,17 @@ body.is-scrolling .dialog-foot {
   </div>
   <div class="top-actions">
     <span id="demoBadge" class="demo-badge" title="后端暂不可达，当前展示的是内置演示数据">演示数据</span>
-    <span id="dirtyBadge" class="badge warning" hidden="" title="当前页有未保存的修改">未保存</span>
+    <span id="dirtyBadge" class="badge warning" hidden title="当前页有未保存的修改">未保存</span>
     <span id="scopePill" class="scope-pill loading" role="status"><i></i><span>识别作用域…</span></span>
     <button id="keyBtn" class="btn icon-only" type="button" title="设置访问密钥（X-WebUI-Key）" aria-label="设置访问密钥">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 9.5a4 4 0 1 0-3.9 4L8 16.1V19H5v-2H3v-3l6.1-2.6"></path><circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none"></circle></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 9.5a4 4 0 1 0-3.9 4L8 16.1V19H5v-2H3v-3l6.1-2.6"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none"/></svg>
     </button>
     <button id="themeToggle" class="btn icon-only theme-toggle" type="button" title="切换日 / 夜模式" aria-label="切换日 / 夜模式" aria-pressed="false">
-      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z"></path></svg>
-      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"></path></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z"/></svg>
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>
     </button>
     <button id="refreshBtn" class="btn icon-only" type="button" title="刷新当前页" aria-label="刷新当前页">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0-14.9-4M4 4v5h5"></path><path d="M4 13a8.1 8.1 0 0 0 14.9 4M20 20v-5h-5"></path></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0-14.9-4M4 4v5h5"/><path d="M4 13a8.1 8.1 0 0 0 14.9 4M20 20v-5h-5"/></svg>
     </button>
   </div>
 </header>
@@ -3074,59 +2667,59 @@ body.is-scrolling .dialog-foot {
     <div class="nav-label">工作区</div>
     <nav class="side-nav" id="sideNav">
       <button class="nav-item active" type="button" data-tab="overview" aria-current="page">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"></rect><rect x="14" y="3" width="7" height="7" rx="2"></rect><rect x="3" y="14" width="7" height="7" rx="2"></rect><rect x="14" y="14" width="7" height="7" rx="2"></rect></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
         <span>概览</span>
       </button>
       <button class="nav-item" type="button" data-tab="life">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5V12l3 2"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>
         <span>日程</span>
       </button>
       <button class="nav-item" type="button" data-tab="memory">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v17H6.5A2.5 2.5 0 0 0 4 22.5v-17Z"></path><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v17h4.5a2.5 2.5 0 0 1 2.5 2.5v-17Z"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v17H6.5A2.5 2.5 0 0 0 4 22.5v-17Z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v17h4.5a2.5 2.5 0 0 1 2.5 2.5v-17Z"/></svg>
         <span>背景记忆</span>
       </button>
       <button class="nav-item" type="button" data-tab="longmem">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H19v16H6.5A2.5 2.5 0 0 1 4 17.5z"></path><path d="M8 8h7M8 12h7M8 16h4"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H19v16H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M8 8h7M8 12h7M8 16h4"/></svg>
         <span>长期记忆</span>
       </button>
       <button class="nav-item" type="button" data-tab="favor">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.6a3.4 3.4 0 0 0-3.4-3.4H6.4A3.4 3.4 0 0 0 3 18.4V20"></path><circle cx="9.5" cy="7" r="4"></circle><path d="M17 11.2a4 4 0 0 0 0-7.4M18 14.9a3.4 3.4 0 0 1 3 3.5V20"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.6a3.4 3.4 0 0 0-3.4-3.4H6.4A3.4 3.4 0 0 0 3 18.4V20"/><circle cx="9.5" cy="7" r="4"/><path d="M17 11.2a4 4 0 0 0 0-7.4M18 14.9a3.4 3.4 0 0 1 3 3.5V20"/></svg>
         <span>好感度档案</span>
       </button>
       <button class="nav-item" type="button" data-tab="rules">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"></path><circle cx="16" cy="6" r="2"></circle><circle cx="8" cy="12" r="2"></circle><circle cx="14" cy="18" r="2"></circle></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg>
         <span>规则与门控</span>
       </button>
       <button class="nav-item" type="button" data-tab="preview">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
         <span>注入预览</span>
       </button>
       <button class="nav-item" type="button" data-tab="cards">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"></rect><path d="M3 9.5h18M8 14.5h6"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9.5h18M8 14.5h6"/></svg>
         <span>卡片预览</span>
       </button>
       <button class="nav-item" type="button" data-tab="memo">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h9.5L19 8v12.5H5z"></path><path d="M8.5 12h7M8.5 15.5h4.5"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h9.5L19 8v12.5H5z"/><path d="M8.5 12h7M8.5 15.5h4.5"/></svg>
         <span>频道笔记</span>
       </button>
       <button class="nav-item" type="button" data-tab="anchor">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"></circle><path d="M12 7.2V21M5 12a7 7 0 0 0 14 0M8.5 11H5M19 11h-3.5M12 21c-2 0-3.5-1.2-3.5-3M12 21c2 0 3.5-1.2 3.5-3"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M12 7.2V21M5 12a7 7 0 0 0 14 0M8.5 11H5M19 11h-3.5M12 21c-2 0-3.5-1.2-3.5-3M12 21c2 0 3.5-1.2 3.5-3"/></svg>
         <span>锚点记忆</span>
       </button>
       <button class="nav-item" type="button" data-tab="memlog">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H19a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5.5A2.5 2.5 0 0 1 3 18.5v-13Z"></path><path d="M7.5 8h9M7.5 12h9M7.5 16h5"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H19a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5.5A2.5 2.5 0 0 1 3 18.5v-13Z"/><path d="M7.5 8h9M7.5 12h9M7.5 16h5"/></svg>
         <span>关系记忆</span>
       </button>
       <button class="nav-item" type="button" data-tab="trash">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v2M6.5 7l1 13h9l1-13"></path><path d="M10 11v6M14 11v6"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v2M6.5 7l1 13h9l1-13"/><path d="M10 11v6M14 11v6"/></svg>
         <span>回收站</span>
       </button>
       <button class="nav-item" type="button" data-tab="transfer">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 11l4 4 4-4"></path><path d="M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 11l4 4 4-4"/><path d="M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg>
         <span>备份与迁移</span>
       </button>
       <button class="nav-item" type="button" data-tab="settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h.09a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1Z"></path></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h.09a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1Z"/></svg>
         <span>运行参数</span>
       </button>
     </nav>
@@ -3146,7 +2739,7 @@ body.is-scrolling .dialog-foot {
         </div>
         <div class="head-actions">
           <button class="btn" type="button" data-goto="preview">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
             注入预览
           </button>
         </div>
@@ -3198,160 +2791,41 @@ body.is-scrolling .dialog-foot {
           <select class="life-select" id="lifeRebuildDays" title="一次重排几天">
             <option value="1">1 天</option>
             <option value="2">2 天</option>
-            <option value="3" selected="">3 天</option>
+            <option value="3" selected>3 天</option>
             <option value="5">5 天</option>
             <option value="7">7 天</option>
           </select>
           <button class="btn sm primary" type="button" id="lifeRebuildBtn">重新生成</button>
           <button class="btn sm" type="button" id="lifeRefreshBtn" title="重新拉取日程、固定区块与临时事件列表（有未保存修改会先提醒）">刷新日程数据</button>
+          <button class="btn sm primary" type="button" id="scheduleAddBtn" title="按星期重复的日程模板；只想单独改某一天用下面「日程预览」里的「临时调整」">新增固定区块</button>
         </div>
       </div>
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">固定式日程</h2>
-              <p class="card-sub">人工填入的周期区块。某天只要有启用的区块，这天就不再使用自动日程注入；只在区块时间内注入，没填的时段不注入。</p>
-            </div>
-            <div class="head-actions">
-              <button class="btn sm primary" type="button" id="fxAddBtn">新增区块</button>
-            </div>
-          </div>
-          <div class="card-body">
-            <div class="lm-hint" id="fxWeekTabsHint" style="margin-bottom:6px"></div>
-            <div class="segmented fx-week-tabs" id="fxWeekTabs" role="tablist" aria-label="按星期几看区块"></div>
-            <div class="fx-timeline" id="fxTimelineView"></div>
-            <div class="fx-timeline-labels"><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
-            <div class="lm-hint" id="fxTimelineNote"></div>
-            <div class="lm-hint" style="margin-bottom:10px">点时间轴空白处按那段时间新增区块；点已有色块编辑它。</div>
-            <div class="lm-hint" id="fxMsg" role="status" aria-live="polite"></div>
-            <div id="fxForm" hidden="">
-              <div class="fx-grid">
-                <div class="field-label">在做什么<small>必填，如：上共鸣理论课</small>
-                  <input class="field" id="fxDoing" placeholder="上共鸣理论课">
-                </div>
-                <div class="field-label">名称<small>可留空</small>
-                  <input class="field" id="fxLabel">
-                </div>
-                <div class="field-label">地点<small>可留空</small>
-                  <input class="field" id="fxPlace">
-                </div>
-                <div class="field-label">开始
-                  <input class="field" id="fxStart" type="time" step="60" aria-label="开始时间">
-                </div>
-                <div class="field-label">结束
-                  <input class="field" id="fxEnd" type="time" step="60" aria-label="结束时间">
-                </div>
-                <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#6b7280);align-self:end;padding-bottom:8px">
-                  <input type="checkbox" id="fxEndMidnight"> 到次日 0 点
-                </label>
-                <div class="field-label">心情<small>-40~40，越大越好，可留空</small>
-                  <input class="field" id="fxMood" type="number" min="-40" max="40" step="1">
-                </div>
-              </div>
-              <div class="head-actions" style="margin-top:10px">
-                <button class="btn sm primary" type="button" id="fxSave">保存</button>
-                <button class="btn sm danger" type="button" id="fxDelete" hidden="">删除</button>
-                <button class="btn sm" type="button" id="fxToggle" hidden="">停用</button>
-                <button class="btn sm" type="button" id="fxCancel">取消</button>
-              </div>
-            </div>
-            <details class="lm-block" style="margin-top:14px">
-              <summary>完整列表（按文字管理 / 批量操作）</summary>
-              <div class="list-stack" id="fxList" style="margin-top:8px"></div>
-            </details>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">临时事件</h2>
-              <p class="card-sub">一次性临时安排。只注入选中的会话，不写进全局日程，其它会话看不到。</p>
-            </div>
-            <div class="head-actions">
-              <button class="btn sm primary" type="button" id="ltAddBtn">新增事件</button>
-              <button class="btn sm" type="button" id="ltReloadBtn">刷新</button>
-            </div>
-          </div>
-          <div class="card-body">
-            <div class="toolbar" style="margin-bottom:10px">
-              <div class="search-wrap" style="flex:1">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
-                <input class="field" id="ltChatKey" list="ltChatKeys" type="search" title="会话键是这个聊天的内部标识，一般直接从下拉列表里选，不用手打" placeholder="选择或输入会话键，如 onebot_v11-group_123456">
-                <datalist id="ltChatKeys"></datalist>
-              </div>
-              <button class="btn sm" type="button" id="ltLoadBtn">加载</button>
-            </div>
-            <div class="lm-hint" id="ltMsg" style="margin:6px 0 10px" role="status" aria-live="polite"></div>
-            <div class="list-stack" id="ltList"></div>
-            <details class="lm-block" style="margin-top:10px">
-              <summary>本会话当前临时安排注入块</summary>
-              <pre id="ltBlock"></pre>
-            </details>
-            <div class="head-actions" style="margin-top:10px">
-              <input class="field" id="ltOverrideDate" type="date" aria-label="查看哪一天的会话覆写" style="max-width:180px">
-              <button class="btn sm" type="button" id="ltOverrideDateLoad">查看覆写日期</button>
-            </div>
-            <details class="lm-block" id="ltOverrideBox" hidden="" style="margin-top:10px">
-              <summary id="ltOverrideSummary">本会话覆写后的日程</summary>
-              <div id="ltOverride" class="list-stack" style="margin-top:8px"></div>
-            </details>
-            <div id="ltForm" hidden="">
-              <div class="fx-grid lt-grid">
-                <input class="field" id="ltDoing" placeholder="在做什么（必填，如：赴约吃饭）">
-                <input class="field" id="ltLabel" placeholder="名称（可空）">
-                <input class="field" id="ltPlace" placeholder="地点（可空）">
-                <select class="field" id="ltKind">
-                  <option value="">自动分类</option>
-                  <option value="meal">饭类</option>
-                  <option value="entertainment">娱乐</option>
-                  <option value="other">其他</option>
-                </select>
-              </div>
-              <div class="fx-grid lt-grid">
-                <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#6b7280)">
-                  <input type="checkbox" id="ltAllDay"> 全天
-                </label>
-                <input class="field" id="ltDate" type="date" aria-label="日期">
-                <input class="field" id="ltStart" type="time" step="60" aria-label="开始时间">
-                <input class="field" id="ltEnd" type="time" step="60" aria-label="结束时间">
-              </div>
-              <div class="fx-grid lt-grid">
-                <input class="field" id="ltNote" placeholder="备注（可空）">
-              </div>
-              <div class="head-actions" style="margin-top:10px">
-                <button class="btn sm primary" type="button" id="ltSave">保存</button>
-                <button class="btn sm" type="button" id="ltCancel">取消</button>
-              </div>
-            </div>
-          </div>
-        </div>
       <div class="card">
         <div class="card-head">
           <div>
-            <h2 class="card-title">全局自动时间轴</h2>
+            <h2 class="card-title">日程预览</h2>
             <div class="card-subtitle" id="lifeTimelineHint">按段看在做什么</div>
           </div>
-        </div>
-        <div class="card-body" id="lifeTimeline"><div class="empty-inline">加载中…</div></div>
-      </div>
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">状态与这几天</h2>
-            <div class="card-subtitle" id="lifeDaysHint">点一行看那天的时间轴</div>
+          <div class="head-actions">
+            <button class="btn sm" type="button" id="lifeTempAddBtn" title="给当前这一天、当前已加载的会话单独插一条，不影响按星期重复的定义">只这一天 +新增</button>
           </div>
         </div>
         <div class="card-body">
-          <div class="life-split">
+          <div class="life-split life-timeline-split">
+            <div class="life-split-col life-split-col-wide">
+              <div id="lifeTimeline"><div class="empty-inline">加载中…</div></div>
+            </div>
             <div class="life-split-col">
               <div class="life-split-title">状态与素材</div>
               <div id="lifeSide"><div class="empty-inline">加载中…</div></div>
-            </div>
-            <div class="life-split-col">
-              <div class="life-split-title">这几天</div>
+              <div class="life-split-title" id="lifeDaysHint" style="margin-top:16px">点一行看那天的时间轴</div>
               <div id="lifeDays"><div class="empty-inline">加载中…</div></div>
             </div>
           </div>
+          <details class="lm-block" style="margin-top:14px">
+            <summary>原始注入文本（未应用固定式日程与指定会话的临时覆写）</summary>
+            <pre class="life-block" id="lifeBlock"></pre>
+          </details>
         </div>
       </div>
       <div class="card">
@@ -3369,15 +2843,6 @@ body.is-scrolling .dialog-foot {
         <div class="card-body" id="lifePack"><div class="empty-inline">加载中…</div></div>
       </div>
 
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">全局自动日程注入预览</h2>
-            <div class="card-subtitle">未应用固定式日程与指定会话的临时覆写；实际注入以各会话生效结果为准</div>
-          </div>
-        </div>
-        <div class="card-body"><pre class="life-block" id="lifeBlock"></pre></div>
-      </div>
     </section>
 
     <!-- 背景记忆 -->
@@ -3389,7 +2854,7 @@ body.is-scrolling .dialog-foot {
         </div>
         <div class="head-actions">
           <button class="btn primary" type="button" id="memoryNewBtn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
             新建条目
           </button>
         </div>
@@ -3402,7 +2867,7 @@ body.is-scrolling .dialog-foot {
             <button class="segment" type="button" data-tier="tier3">3 档 · 世界知识</button>
           </div>
           <div class="search-wrap memory-search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input class="field" id="memorySearch" type="search" placeholder="搜索标题 / 触发词 / 内容…" aria-label="搜索背景记忆">
           </div>
         </div>
@@ -3439,16 +2904,17 @@ body.is-scrolling .dialog-foot {
           <div class="card-head">
             <div class="toolbar flex-fill">
               <div class="search-wrap">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
-                <input class="field" id="lmChatKey" list="lmChatKeys" type="search" placeholder="选择或输入会话键，如 onebot_v11-group_123456">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input class="field" id="lmChatKey" list="lmChatKeys" type="search"
+                       placeholder="选择或输入会话键，如 onebot_v11-group_123456">
                 <datalist id="lmChatKeys"></datalist>
               </div>
               <div class="search-wrap" style="flex:0 0 150px;min-width:130px">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"></rect><path d="M8 3v4M16 3v4M3.5 10h17"></path></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
                 <input class="field" id="lmFrom" placeholder="起 2026-10-01">
               </div>
               <div class="search-wrap" style="flex:0 0 150px;min-width:130px">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"></rect><path d="M8 3v4M16 3v4M3.5 10h17"></path></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>
                 <input class="field" id="lmTo" placeholder="止 2026-11-03">
               </div>
               <button class="btn primary" type="button" id="lmBuild">补齐</button>
@@ -3477,7 +2943,7 @@ body.is-scrolling .dialog-foot {
         <div class="card-head">
           <div class="toolbar flex-fill">
             <div class="search-wrap">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
               <input class="field" id="favorSearch" type="search" placeholder="搜索昵称 / ID / 印象 / 频道…" aria-label="搜索好感度档案">
             </div>
             <div class="segmented" id="favorKind">
@@ -3552,8 +3018,7 @@ body.is-scrolling .dialog-foot {
           <div class="field-label" style="margin:16px 0 8px">分值量级<small>左边填分值前缀（如 +2~3），右边填判断依据</small></div>
           <div id="rubricList"></div>
           <div class="field-label" style="margin:16px 0 0">约束规则<small>每行一条，最多 20 条</small>
-            <textarea class="textarea" id="rubricRules" style="min-height:84px" placeholder="一行一条，例如：
-一轮最多调整一次，同一句话不要反复加分"></textarea>
+            <textarea class="textarea" id="rubricRules" style="min-height:84px" placeholder="一行一条，例如：&#10;一轮最多调整一次，同一句话不要反复加分"></textarea>
           </div>
         </div>
       </div>
@@ -3590,7 +3055,7 @@ body.is-scrolling .dialog-foot {
             </div>
             <div class="row-end">
               <button class="btn primary" type="button" id="previewRunBtn">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.5v15l13-7.5-13-7.5Z"></path></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.5v15l13-7.5-13-7.5Z"/></svg>
                 生成预览
               </button>
             </div>
@@ -3627,7 +3092,7 @@ body.is-scrolling .dialog-foot {
             </div>
             <div class="field-label">好感度<input class="field" id="recallScore" type="number" value="0"></div>
             <div class="field-label">应用门控
-              <label class="switch" style="margin-top:6px"><input type="checkbox" id="recallGating" aria-label="检索时应用好感度门控" checked=""><span></span></label>
+              <label class="switch" style="margin-top:6px"><input type="checkbox" id="recallGating" aria-label="检索时应用好感度门控" checked><span></span></label>
             </div>
           </div>
           <div class="row-end" style="margin-top:12px">
@@ -3671,7 +3136,7 @@ body.is-scrolling .dialog-foot {
             <div class="row-end">
               <button class="btn" type="button" id="cardFontUploadBtn">上传自定义字体</button>
               <button class="btn" type="button" id="cardFontReprobe">重新探测</button>
-              <input type="file" id="cardFontFile" accept=".ttf,.ttc,.otf" hidden="">
+              <input type="file" id="cardFontFile" accept=".ttf,.ttc,.otf" hidden>
             </div>
           </div>
           <p class="hint" id="cardFontCaps">选中即生效；这里显示该字体的实测能力。</p>
@@ -3742,15 +3207,17 @@ body.is-scrolling .dialog-foot {
             </div>
             <div class="score-control">
               <div class="score-top"><span>毛玻璃不透明度</span><output id="cardBgGlassOut">自动</output></div>
-              <input type="range" id="cardBgGlass" min="-1" max="100" step="1" value="-1" title="面板那层磨砂玻璃的浓度：0 = 全透（只剩模糊），100 = 几乎不透；-1 = 自动">
+              <input type="range" id="cardBgGlass" min="-1" max="100" step="1" value="-1"
+                     title="面板那层磨砂玻璃的浓度：0 = 全透（只剩模糊），100 = 几乎不透；-1 = 自动">
             </div>
             <div class="score-control">
               <div class="score-top"><span>毛玻璃模糊度</span><output id="cardBgGlassBlurOut">自动</output></div>
-              <input type="range" id="cardBgGlassBlur" min="-1" max="60" step="1" value="-1" title="面板背后那层磨砂的模糊半径：0 = 面板里是清晰底图（只剩一层白纱），越大越糊；-1 = 自动">
+              <input type="range" id="cardBgGlassBlur" min="-1" max="60" step="1" value="-1"
+                     title="面板背后那层磨砂的模糊半径：0 = 面板里是清晰底图（只剩一层白纱），越大越糊；-1 = 自动">
             </div>
             <div class="row-end">
               <button class="btn" type="button" id="cardBgUploadBtn">上传背景图</button>
-              <input type="file" id="cardBgFile" accept=".jpg,.jpeg,.png,.webp,.bmp" hidden="">
+              <input type="file" id="cardBgFile" accept=".jpg,.jpeg,.png,.webp,.bmp" hidden>
             </div>
           </div>
           <p class="hint" id="cardBgHint">
@@ -3812,7 +3279,7 @@ body.is-scrolling .dialog-foot {
                 <option value="channel">真实频道</option>
               </select>
             </div>
-            <div class="field-label" id="cardChannelWrap" hidden="">频道
+            <div class="field-label" id="cardChannelWrap" hidden>频道
               <select class="select" id="cardChannel"></select>
             </div>
             <div class="row-end">
@@ -3829,7 +3296,7 @@ body.is-scrolling .dialog-foot {
         <div class="card-body">
           <div id="cardPreviewWrap" style="overflow:auto;max-height:70vh;border-radius:14px">
             <p class="hint" id="cardPreviewEmpty">还没有生成预览。</p>
-            <img id="cardPreviewImg" alt="卡片预览" hidden="" style="max-width:100%;display:block;border-radius:14px">
+            <img id="cardPreviewImg" alt="卡片预览" hidden style="max-width:100%;display:block;border-radius:14px">
           </div>
         </div>
       </div>
@@ -4089,7 +3556,7 @@ body.is-scrolling .dialog-foot {
   <div class="dialog-head">
     <div><h2 id="dialogTitle"></h2><p id="dialogSubtitle"></p></div>
     <button class="btn icon-only ghost" type="button" id="dialogClose" aria-label="关闭">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
   </div>
   <div class="dialog-body" id="dialogBody"></div>
@@ -4101,7 +3568,7 @@ body.is-scrolling .dialog-foot {
   <div class="dialog-head">
     <div><h2 id="keyDlgTitle"></h2><p id="keyDlgSubtitle"></p></div>
     <button class="btn icon-only ghost" type="button" id="keyDlgClose" aria-label="关闭">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
   </div>
   <div class="dialog-body" id="keyDlgBody"></div>
@@ -4115,7 +3582,7 @@ body.is-scrolling .dialog-foot {
   <div class="dialog-head">
     <div><h2 id="confirmTitle"></h2></div>
     <button class="btn icon-only ghost" type="button" id="confirmClose" aria-label="关闭">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
   </div>
   <div class="dialog-body" id="confirmBody"></div>
@@ -5086,6 +4553,63 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refreshLifeNow();   // 切回标签页立刻对齐
 });
 
+// 把分段画进 #lifeTimeline，自动/固定两条路径共用——固定模式下覆盖展示时同一套渲染代码。
+function renderLifeTimelineSegs(segs, dateStr, isToday, sourceTag) {
+  const nowMin = lifeNowMinute();
+  const hitIdx = isToday ? lifeSegmentIndex(segs, nowMin) : -1;
+  const hit = hitIdx >= 0 ? segs[hitIdx] : null;
+  const tag = sourceTag ? `（${sourceTag}）` : '';
+  $('#lifeTimelineHint').textContent = hit
+    ? `此刻 ${hit.window} · ${hit.doing}${hit._tag ? `（${hit._tag}）` : tag}`
+    : ((dateStr ? dateStr : '按段看在做什么') + tag);
+  if (!segs.length) {
+    $('#lifeTimeline').innerHTML = sourceTag === '固定'
+      ? '<div class="empty-inline">这天是固定模式，还没有填任何区块——空日程</div>'
+      : '<div class="empty-inline">这一天还没有日程</div>';
+    return;
+  }
+  $('#lifeTimeline').innerHTML = '<div class="life-rows">' + segs.map((s, i) => `
+    <div class="life-row${i === hitIdx ? ' now' : ''}" data-start="${Number(s.start) || 0}" data-end="${Number(s.end) || 0}">
+      <div class="life-time">${esc(s.window || '')}</div>
+      <div class="life-doing">${esc(s.doing || '')}${s._tag ? ` <span class="badge">${esc(s._tag)}</span>` : ''}
+        <button class="mini-btn" type="button" data-life-adjust="1"
+          data-start="${Number(s.start) || 0}" data-end="${Number(s.end) || 0}"
+          data-doing="${esc(s.doing || '')}" data-id="${esc(s._id || '')}">${s._tag === '临时' ? '编辑' : '临时调整'}</button>
+      </div>
+      <div class="life-feel">${esc(s.feel || '')}${Number(s.mood) ? ` <span class="life-seg-mood">${Number(s.mood) > 0 ? '+' : ''}${Number(s.mood)}</span>` : ''}</div>
+    </div>`).join('') + '</div>';
+  // 打开页面就滚到此刻那一段（否则长日程要手动找）
+  state.lifeNowKey = hit ? hit.window : '';
+  scrollLifeToNow(false);
+}
+
+// 「日程预览」要展示的是实际生效的日程，不管这天是自动还是固定，也不管有没有加载
+// 会话——固定/自动由后端按星期几判，这里直接问 life_public 的「有效日程」接口，不在
+// 前端猜；如果「临时事件」卡片里已经加载了某个会话，顺便把 chat_key 带上，这样临时
+// 事件和会话覆写也能在同一条时间轴里看到，不用再跑去临时事件卡片翻那段原始文本。
+async function loadEffectiveTimelineOverlay(dateStr) {
+  const seq = (state.lifeEffSeq || 0) + 1;
+  state.lifeEffSeq = seq;
+  if (!dateStr) return;
+  const ck = (typeof LTS !== 'undefined' && LTS.loadedKey) || '';
+  let res;
+  try {
+    const q = 'date=' + encodeURIComponent(dateStr) + (ck ? '&chat_key=' + encodeURIComponent(ck) : '');
+    res = await load('life_public/effective_schedule?' + q, () => null);
+  } catch (e) { return; }
+  if (seq !== state.lifeEffSeq || state.lifeDay !== dateStr) return;   // 这期间又切天/刷新了，作废
+  if (!res || res.ok === false) return;
+  const srcNames = { fixed: '固定', session_override: '会话改写', global: '自动' };
+  const segs = (res.segments || []).map((s) => ({ ...s }));
+  const tempRows = (res.temp_events || []).filter((t) => !t.all_day).map((t) => ({
+    start: Number(t.start_min) || 0, end: Number(t.end_min) || 0,
+    window: `${t.start || ''}-${t.end || ''}`, doing: t.doing || '', feel: t.place || '', mood: 0,
+    _tag: '临时', _id: t.id || '',
+  }));
+  const merged = segs.concat(tempRows).sort((a, b) => (Number(a.start) || 0) - (Number(b.start) || 0));
+  renderLifeTimelineSegs(merged, dateStr, dateStr === lifeTodayKey(), srcNames[res.source] || '');
+}
+
 async function loadLife() {
   const seq = (state.lifeSeq || 0) + 1;
   state.lifeSeq = seq;
@@ -5140,26 +4664,11 @@ function renderLife(d) {
   }
 
   // ② 时间轴（跨天预览的切换器是下面「这几天」的每一行）
-  // 「此刻」由真实时间算：拿分钟数比对每段 start/end，不依赖后端那份 now
-  const nowMin = lifeNowMinute();
-  const hitIdx = isToday ? lifeSegmentIndex(segs, nowMin) : -1;
-  const hit = hitIdx >= 0 ? segs[hitIdx] : null;
-  $('#lifeTimelineHint').textContent = hit
-    ? `此刻 ${hit.window} · ${hit.doing}`
-    : (curDay ? curDay.date : '按段看在做什么');
-  if (!segs.length) {
-    $('#lifeTimeline').innerHTML = '<div class="empty-inline">这一天还没有日程</div>';
-  } else {
-    $('#lifeTimeline').innerHTML = '<div class="life-rows">' + segs.map((s, i) => `
-      <div class="life-row${i === hitIdx ? ' now' : ''}" data-start="${Number(s.start) || 0}" data-end="${Number(s.end) || 0}">
-        <div class="life-time">${esc(s.window || '')}</div>
-        <div class="life-doing">${esc(s.doing || '')}</div>
-        <div class="life-feel">${esc(s.feel || '')}${Number(s.mood) ? ` <span class="life-seg-mood">${Number(s.mood) > 0 ? '+' : ''}${Number(s.mood)}</span>` : ''}</div>
-      </div>`).join('') + '</div>';
-    // 打开页面就滚到此刻那一段（否则长日程要手动找）
-    state.lifeNowKey = hit ? hit.window : '';
-    scrollLifeToNow(false);
-  }
+  // 先用已有的 plan 数据画一版（没有网络等待，切天不卡顿）；这版对「自动」模式的天数已经是对的。
+  renderLifeTimelineSegs(segs, curDay ? curDay.date : '', isToday, '');
+  // 这天若是「固定」模式，上面那版其实是自动生成的占位，还要用真正生效的日程覆盖一遍——
+  // 固定/自动是服务端按星期几判的，前端这里不猜，直接问 life_public 的「有效日程」接口。
+  loadEffectiveTimelineOverlay(state.lifeDay);
 
   // ③ 状态与素材
   const rows = [];
@@ -5268,20 +4777,13 @@ function lifeClearDirty(src) {
   });
 });
 
-// 固定式日程 / 临时事件的新增与编辑表单也要跟踪——它们原先完全不计脏值，
-// 切个标签页正在填的区块/事件就无声消失了，这里把它们纳入同一套保护。
-['#fxForm', '#ltForm'].forEach((sel) => {
-  const form = document.querySelector(sel);
-  if (!form) return;
-  const src = sel === '#fxForm' ? 'fx' : 'lt';
-  const mark = () => lifeMarkDirty(src);
-  form.addEventListener('input', mark);
-  form.addEventListener('change', mark);
-});
+// 固定式日程、临时事件的新增/编辑表单现在都改成弹窗了（原生 <dialog>，showModal
+// 期间背后页面点不动）。想切标签页必须先关掉弹窗，这个结构本身就挡掉了「切页静默
+// 丢改动」，不用再像以前内嵌表单那样额外记脏值。
 
 async function confirmLifePackDiscard(action = '刷新') {
   if (!state.dirty || state.dirtyPage !== 'life' || !state.lifeDirtySources.size) return true;
-  const names = { pack: '抽词配置', fx: '固定式日程', lt: '临时事件' };
+  const names = { pack: '抽词配置' };
   const what = [...state.lifeDirtySources].map((s) => names[s] || s).join('、');
   const ok = await confirmAction({
     title: '日程页面尚未保存',
@@ -5367,6 +4869,37 @@ $('#lifeDays').addEventListener('keydown', (e) => {
 });
 $('#lifeRebuildBtn').addEventListener('click', rebuildLife);
 $('#lifePackSave').addEventListener('click', saveLifePack);
+
+// 「日程预览」里每一段旁边的「临时调整」/「编辑」：不是切一个独立的「临时事件」模式，
+// 是直接对着这一条当前显示的日程说「这一天我要单独改一下」——已经是临时事件的就直接
+// 打开编辑，还是自动/固定生成的就带着它的时间+在做什么去开「只这一天」表单新建一条。
+document.addEventListener('click', (ev) => {
+  if (ev.target.closest('#lifeTempAddBtn')) {
+    ltOpenForm(null);
+    $('#ltDate').value = state.lifeDay || ltToday();
+    return;
+  }
+  const btn = ev.target.closest('[data-life-adjust]');
+  if (!btn) return;
+  const id = btn.dataset.id;
+  if (id) {
+    if (typeof LTS === 'undefined' || !LTS.loadedKey) {
+      toast('这是已有的临时事件，但当前没有加载对应会话，先刷新一下日程预览', 'warning', 3600);
+      return;
+    }
+    const existing = LTS.items.find((x) => x.id === id);
+    if (existing) { ltOpenForm(existing); return; }
+  }
+  ltOpenForm(null);
+  $('#ltDoing').value = btn.dataset.doing || '';
+  $('#ltDate').value = state.lifeDay || ltToday();
+  const s = Number(btn.dataset.start) || 0;
+  const e = Number(btn.dataset.end) || 0;
+  if (e > s) {
+    $('#ltStart').value = fxMinToHM(s);
+    $('#ltEnd').value = fxMinToHM(e);
+  }
+});
 
 async function redrawLifePersona() {
   if (state.dirty && state.dirtyPage === 'life') {
@@ -8706,7 +8239,8 @@ goto('overview');
   const FXS = {
     items: [], editing: null, week: new Set(),
     saving: false, acting: false, reqSeq: 0, formSeq: 0,
-    viewDay: fxTodayWeekdayIdx(),
+    modes: { 0: 'auto', 1: 'auto', 2: 'auto', 3: 'auto', 4: 'auto', 5: 'auto', 6: 'auto' },
+    modeActing: false,
   };
   const FX_WEEK = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
@@ -8726,87 +8260,101 @@ goto('overview');
     return m ? Number(m[1]) * 60 + Number(m[2]) : null;
   }
 
-  // 这一排按钮原来有两份（浏览态的「看哪天」标签 + 表单里的「套用在哪几天」多选），
-  // 并排出现时文字完全一样，看着像重复控件。现在合成一份，按当前是否在编辑表单切换含义：
-  // 表单关着＝切「正在看哪天的时间轴」（单选）；表单开着＝选「这个区块套用在哪几天」（多选）。
-  function fxFormOpen() {
-    const f = $('#fxForm');
-    return !!(f && !f.hidden);
-  }
-
-  function fxRenderWeekTabs() {
+  // 表单里「套用在哪几天」的多选——只在表单打开时有意义，渲染逻辑很单纯，不用再按模式分叉。
+  function fxRenderWeekPicker() {
     const box = $('#fxWeekTabs');
-    const hint = $('#fxWeekTabsHint');
     if (!box) return;
-    if (fxFormOpen()) {
-      box.innerHTML = FX_WEEK.map((w, i) =>
-        `<button type="button" class="segment${FXS.week.has(i) ? ' active' : ''}" data-fx-wd="${i}">${w}</button>`
-      ).join('');
-      if (hint) hint.textContent = '这个区块套用在哪几天（可多选）';
-    } else {
-      const todayIdx = fxTodayWeekdayIdx();
-      box.innerHTML = FX_WEEK.map((w, i) =>
-        `<button type="button" class="segment${FXS.viewDay === i ? ' active' : ''}" data-fx-viewday="${i}">${w}${i === todayIdx ? ' · 今天' : ''}</button>`
-      ).join('');
-      if (hint) hint.textContent = '正在看哪天的时间轴';
-    }
+    box.innerHTML = FX_WEEK.map((w, i) =>
+      `<button type="button" class="segment${FXS.week.has(i) ? ' active' : ''}" data-fx-wd="${i}">${w}</button>`
+    ).join('');
   }
 
-  // 时间轴只是「这天是什么样」的可视化——色块=固定区块覆盖的时段，空白=这天仍会走自动日程；
-  // 一旦这天有启用区块，空白就不再是「还没填」而是「不会被自动日程覆盖」，这里直接用文字点破。
-  function fxRenderTimelineView() {
-    const box = $('#fxTimelineView');
-    const note = $('#fxTimelineNote');
-    if (!box) return;
-    const wd = FXS.viewDay;
-    const segs = FXS.items
-      .filter((it) => (it.weekdays || []).includes(wd))
-      .map((it) => ({ it, s: fxHMToMin(it.start) ?? 0, e: fxHMToMin(it.end) ?? 0 }))
-      .filter((x) => x.e > x.s)
-      .sort((a, b) => a.s - b.s);
-    const hours = Array.from({ length: 24 }, () => '<span></span>').join('');
-    const isToday = wd === fxTodayWeekdayIdx();
-    const nowMin = isToday ? (new Date().getHours() * 60 + new Date().getMinutes()) : -1;
-    const nowMark = nowMin >= 0 ? `<div class="fx-now-mark" style="left:${(nowMin / 1440 * 100).toFixed(2)}%" title="此刻"></div>` : '';
-    const segHtml = segs.map(({ it, s, e }) => {
-      const off = it.enabled === false;
-      const left = (s / 1440 * 100).toFixed(3);
-      const width = Math.max((e - s) / 1440 * 100, 1.5).toFixed(3);
-      return `<div class="fx-seg${off ? ' off' : ''}" style="left:${left}%;width:${width}%"
-        data-fx-seg="${esc(it.id)}" title="${esc(it.doing)} ${esc(it.start)}-${esc(it.end)}${off ? '（已停用）' : ''}">${esc(it.doing)}</div>`;
+  const FX_WG_HOUR_PX = 24;              // 每小时 24px，24 小时正好一屏能看完整周
+  const FX_WG_TOTAL_PX = FX_WG_HOUR_PX * 24;
+
+  // 课程表式周视图：横轴 7 天、纵轴 00:00~24:00，星期和时间合在同一张表里一起看。
+  // 色块=固定区块覆盖的时段；某天一旦有启用区块，那天的空白就不再是「还没填」，
+  // 而是「不会被自动日程覆盖」——用说明文字把这条规则点破，别让人自己猜。
+  function fxRenderWeekGrid() {
+    const grid = $('#fxWeekGrid');
+    const hint = $('#fxWeekGridHint');
+    if (!grid) return;
+    const todayIdx = fxTodayWeekdayIdx();
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    const headCells = FX_WEEK.map((w, i) => {
+      const mode = FXS.modes[i] === 'fixed' ? 'fixed' : 'auto';
+      return `<div class="fx-wg-head${i === todayIdx ? ' today' : ''}">${w}${i === todayIdx ? ' ·今天' : ''}
+        <button type="button" class="fx-wg-mode-btn ${mode}" data-fx-mode-day="${i}"
+          title="点一下切换「自动」/「固定」">${mode === 'fixed' ? '固定' : '自动'}</button>
+      </div>`;
     }).join('');
-    let gapHtml = '';
-    let cursor = 0;
-    segs.filter((x) => x.it.enabled !== false).forEach(({ s, e }) => {
-      if (s > cursor) gapHtml += fxGapDiv(cursor, s);
-      cursor = Math.max(cursor, e);
-    });
-    if (cursor < 1440) gapHtml += fxGapDiv(cursor, 1440);
-    box.innerHTML = `<div class="fx-timeline-hours">${hours}</div>${gapHtml}${segHtml}${nowMark}`;
-    const hasEnabled = segs.some((x) => x.it.enabled !== false);
-    if (note) {
-      note.textContent = hasEnabled
-        ? `「${FX_WEEK[wd]}」已经有固定区块：空白处不会再用自动日程，只有色块时间内才注入`
-        : `「${FX_WEEK[wd]}」还没有固定区块，整天都会用自动日程生成`;
+    const hourLabels = Array.from({ length: 24 }, (_, h) =>
+      `<div class="fx-wg-hour-label" style="top:${(h / 24 * 100).toFixed(3)}%">${h}</div>`
+    ).join('');
+    let anyEnabled = false;
+    const dayCols = FX_WEEK.map((_, day) => {
+      const fixedDay = FXS.modes[day] === 'fixed';
+      const segs = FXS.items
+        .filter((it) => (it.weekdays || []).includes(day))
+        .map((it) => ({ it, s: fxHMToMin(it.start) ?? 0, e: fxHMToMin(it.end) ?? 0 }))
+        .filter((x) => x.e > x.s)
+        .sort((a, b) => a.s - b.s);
+      const segHtml = segs.map(({ it, s, e }) => {
+        const off = it.enabled === false;
+        if (!off && fixedDay) anyEnabled = true;
+        // 自动模式这天：区块都还在，只是不生效——淡化显示，别和真正生效的色块混淆。
+        const dormant = !fixedDay;
+        const top = (s / 1440 * 100).toFixed(3);
+        const h = Math.max((e - s) / 1440 * 100, 1.4).toFixed(3);
+        const tailNote = dormant ? '（这天是自动模式，暂不生效）' : (off ? '（已停用）' : '');
+        return `<div class="fx-wg-seg${off ? ' off' : ''}${dormant ? ' dormant' : ''}" style="top:${top}%;height:${h}%"
+          data-fx-seg="${esc(it.id)}" title="${esc(it.doing)} ${esc(it.start)}-${esc(it.end)}${tailNote}">${esc(it.doing)}</div>`;
+      }).join('');
+      let gapHtml = '';
+      if (fixedDay) {
+        // 固定模式：没被启用区块盖到的地方才是真正的「空白」（空日程，不会回落自动生成）。
+        let cursor = 0;
+        segs.filter((x) => x.it.enabled !== false).forEach(({ s, e }) => {
+          if (s > cursor) gapHtml += fxWgGapDiv(day, cursor, s);
+          cursor = Math.max(cursor, e);
+        });
+        if (cursor < 1440) gapHtml += fxWgGapDiv(day, cursor, 1440);
+      } else {
+        // 自动模式：区块反正都不生效，整天当一块空白处理，点哪都能新增/预先填区块。
+        gapHtml = fxWgGapDiv(day, 0, 1440);
+      }
+      const nowHtml = day === todayIdx
+        ? `<div class="fx-wg-now" style="top:${(nowMin / 1440 * 100).toFixed(2)}%" title="此刻"></div>` : '';
+      const autoTag = fixedDay ? '' : '<div class="fx-wg-auto-tag">自动生成</div>';
+      return `<div class="fx-wg-col${day === todayIdx ? ' today' : ''}${fixedDay ? '' : ' auto-mode'}" style="height:${FX_WG_TOTAL_PX}px">${autoTag}${gapHtml}${segHtml}${nowHtml}</div>`;
+    }).join('');
+    grid.innerHTML = `<div class="fx-wg-corner"></div>${headCells}`
+      + `<div class="fx-wg-hours" style="height:${FX_WG_TOTAL_PX}px">${hourLabels}</div>${dayCols}`;
+    if (hint) {
+      hint.textContent = anyEnabled
+        ? '「固定」的那几天：色块＝覆盖的时段，只有色块时间内才注入，空白处是空日程；「自动」的那几天：整天都用自然生成的日程，这里的区块（如果有）先晾着不生效'
+        : '所有天目前都是「自动」模式：点表头上的按钮可以把某天切成「固定」，只显示你填的区块';
     }
   }
 
-  function fxGapDiv(s, e) {
+  function fxWgGapDiv(day, s, e) {
     if (e - s < 1) return '';
-    const left = (s / 1440 * 100).toFixed(3);
-    const width = ((e - s) / 1440 * 100).toFixed(3);
-    return `<div class="fx-gap" style="left:${left}%;width:${width}%"
-      data-fx-gap-start="${s}" data-fx-gap-end="${e}" title="空白：点这里按这段时间新增区块（${fxMinToHM(s)}-${fxMinToHM(Math.min(e, 1440))}）"></div>`;
+    const top = (s / 1440 * 100).toFixed(3);
+    const h = ((e - s) / 1440 * 100).toFixed(3);
+    return `<div class="fx-wg-gap" style="top:${top}%;height:${h}%"
+      data-fx-wg-day="${day}" data-fx-gap-start="${s}" data-fx-gap-end="${e}"
+      title="${FX_WEEK[day]} 空白（${fxMinToHM(s)}-${fxMinToHM(Math.min(e, 1440))}）：点这里按点击位置新增区块"></div>`;
   }
 
   function fxRenderAll() {
-    fxRenderWeekTabs();
-    fxRenderTimelineView();
+    fxRenderWeekGrid();
   }
 
+  // 卡片顶部的 #fxMsg 用于列表级错误（读取失败）；弹窗里的 #fxFormMsg 用于表单校验/保存结果——
+  // 两者 id 不同，弹窗打开时优先写表单那个，没打开（或那个还没挂载）就落回卡片那个。
   function fxMsg(t, err) {
-    const el = $('#fxMsg');
-    if (!el) return;
+    const el = $('#fxFormMsg') || $('#fxMsg');
+    if (!el) { if (err && t) toast(t, 'warning', 4200); return; }
     el.textContent = t || '';
     el.classList.toggle('err', !!err);
   }
@@ -8827,51 +8375,123 @@ goto('overview');
     }
   }
 
+  // 表单内容模板：值直接烤进字符串（和背景记忆条目弹窗一个写法），弹窗每次打开都是全新 DOM。
+  // 固定区块 / 临时事件共用同一个弹窗入口：新增时顶部给一个类型切换，编辑已有条目时
+  // 固定显示类型（不支持中途改类型——那等于删了重建，另开一个功能做更合适）。
+  function fxFormHTML(item) {
+    const atMidnight = !!(item && item.end === '24:00');
+    const weekSet = new Set(item ? (item.weekdays || []) : []);
+    FXS.week = weekSet;
+    const weekBtns = FX_WEEK.map((w, i) =>
+      `<button type="button" class="segment${weekSet.has(i) ? ' active' : ''}" data-fx-wd="${i}">${w}</button>`
+    ).join('');
+    return `
+      <div class="fx-week-grid-wrap">
+        <div class="fx-week-grid" id="fxWeekGrid"></div>
+      </div>
+      <div class="lm-hint" id="fxWeekGridHint" style="margin:8px 0 10px"></div>
+      <div class="lm-hint" style="margin-bottom:10px">表格空白处按点击位置新增区块；点已有色块切到编辑它。</div>
+      <div class="fx-grid">
+        <div class="field-label">在做什么<small>必填，如：上共鸣理论课</small>
+          <input class="field" id="fxDoing" placeholder="上共鸣理论课" value="${esc(item ? (item.doing || '') : '')}">
+        </div>
+        <div class="field-label">名称<small>可留空</small>
+          <input class="field" id="fxLabel" value="${esc(item ? (item.label || '') : '')}">
+        </div>
+        <div class="field-label">地点<small>可留空</small>
+          <input class="field" id="fxPlace" value="${esc(item ? (item.place || '') : '')}">
+        </div>
+        <div class="field-label">开始
+          <input class="field" id="fxStart" type="time" step="60" aria-label="开始时间" value="${esc(item ? (item.start || '') : '09:00')}">
+        </div>
+        <div class="field-label">结束
+          <input class="field" id="fxEnd" type="time" step="60" aria-label="结束时间" value="${atMidnight ? '00:00' : esc(item ? (item.end || '') : '11:30')}">
+        </div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#6b7280);align-self:end;padding-bottom:8px">
+          <input type="checkbox" id="fxEndMidnight"${atMidnight ? ' checked' : ''}> 到次日 0 点
+        </label>
+        <div class="field-label">心情<small>-40~40，越大越好，可留空</small>
+          <input class="field" id="fxMood" type="number" min="-40" max="40" step="1" value="${item && item.mood !== null && item.mood !== undefined ? esc(item.mood) : ''}">
+        </div>
+      </div>
+      <div class="field-label" style="margin-top:10px">套用在哪几天<small>可多选</small></div>
+      <div class="segmented fx-week-tabs" id="fxWeekTabs" role="group" aria-label="套用在哪几天">${weekBtns}</div>
+      <div class="lm-hint" id="fxFormMsg" role="status" aria-live="polite"></div>`;
+  }
+
+  function fxFormFootHTML(item) {
+    return `${item ? `<button class="btn sm danger" type="button" data-dlg="fx-delete">删除</button>
+      <button class="btn sm" type="button" data-dlg="fx-toggle">${item.enabled === false ? '启用' : '停用'}</button>
+      <button class="btn sm" type="button" data-dlg="fx-temp-override" title="不改这个按星期重复的定义，只给某一天、某个会话插一条临时调整">只调整某一天</button>` : ''}
+      <div class="dialog-foot-right">
+        <button class="btn" type="button" data-dlg="cancel">取消</button>
+        <button class="btn primary" type="button" data-dlg="fx-save">保存</button>
+      </div>`;
+  }
+
   function fxOpenForm(item) {
     if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
     FXS.formSeq += 1;
     FXS.editing = item || null;
-    FXS.week = new Set(item ? (item.weekdays || []) : []);
-    $('#fxDoing').value = item ? (item.doing || '') : '';
-    $('#fxLabel').value = item ? (item.label || '') : '';
-    $('#fxPlace').value = item ? (item.place || '') : '';
-    $('#fxStart').value = item ? (item.start || '') : '09:00';
-    const atMidnight = !!(item && item.end === '24:00');
-    $('#fxEnd').value = item ? (atMidnight ? '00:00' : (item.end || '')) : '11:30';
-    if ($('#fxEndMidnight')) $('#fxEndMidnight').checked = atMidnight;
+    state.scheduleKind = 'fixed';
+    dlg.classList.add('dlg-wide');   // 课程表挪进来了，弹窗得比默认宽一些才放得下
+    openDialog({
+      title: item ? '编辑日程项 · 按星期重复' : '新增日程项 · 按星期重复',
+      body: fxFormHTML(item),
+      foot: fxFormFootHTML(item),
+    });
+    fxRenderWeekGrid();
     fxSyncEndMidnight();
-    $('#fxMood').value = item && item.mood !== null && item.mood !== undefined ? item.mood : '';
-    const delBtn = $('#fxDelete');
-    const toggleBtn = $('#fxToggle');
-    if (delBtn) delBtn.hidden = !item;
-    if (toggleBtn) {
-      toggleBtn.hidden = !item;
-      toggleBtn.textContent = item && item.enabled === false ? '启用' : '停用';
-    }
-    $('#fxForm').hidden = false;   // 先展开表单，fxRenderWeekTabs() 才能按「表单已打开」渲染成多选
-    fxRenderWeekTabs();
     fxMsg('');
   }
 
-  function fxOpenFormForGap(s, e) {
+  // 从课程表上点出来的（点色块编辑 / 点空白新增）：时间已经选好了，下一步是填字，
+  // 直接把弹窗滚到底部露出文本框，不用手动划过那张表。从「新增区块」按钮直接开的
+  // 空白表单不用滚——人还没在表格上选时间，留在顶部看表格更合理。
+  function fxScrollToForm() {
+    // 真正会滚动的是 <dialog> 本身（CSS 里 overflow:hidden auto 挂在它身上，
+    // .dialog-head/.dialog-foot 用 sticky 贴在它的顶/底）；#dialogBody 只是普通
+    // 块级元素，自己没有滚动条，摁它的 scrollTop 什么都不会发生——之前摁错了对象。
+    requestAnimationFrame(() => {
+      dlg.scrollTo({ top: dlg.scrollHeight, behavior: 'smooth' });
+    });
+  }
+  // 弹窗关掉（取消 / Esc / 点遮罩 / 保存删除后程序关闭）都会触发原生 close 事件，
+  // 在这里统一摘掉宽度标记，不然下一次打开别的功能的弹窗会被误带宽。
+  dlg.addEventListener('close', () => { dlg.classList.remove('dlg-wide'); });
+
+  // 点空白新增时，开始时间按「点在时间轴上的具体位置」算，而不是整段空隙的起点——
+  // 点在空隙中间，就该从那里开始，不是从空隙最左边开始。吸附到整 15 分钟方便后续微调；
+  // 默认给 1 小时时长，碰到空隙本身不够长就用空隙剩下的全部。
+  function fxOpenFormForGap(day, clickedMin, gapStart, gapEnd) {
     fxOpenForm(null);
-    $('#fxStart').value = fxMinToHM(s);
-    if (e >= 1440) {
+    const STEP = 15;
+    const DEFAULT_DUR = 60;
+    const gapLen = gapEnd - gapStart;
+    let start, end;
+    if (gapLen <= STEP) {
+      start = gapStart;
+      end = gapEnd;
+    } else {
+      start = Math.round(clickedMin / STEP) * STEP;
+      start = Math.max(gapStart, Math.min(start, gapEnd - STEP));
+      end = Math.min(start + DEFAULT_DUR, gapEnd);
+    }
+    $('#fxStart').value = fxMinToHM(start);
+    if (end >= 1440) {
       if ($('#fxEndMidnight')) $('#fxEndMidnight').checked = true;
     } else {
-      $('#fxEnd').value = fxMinToHM(e);
+      $('#fxEnd').value = fxMinToHM(end);
     }
     fxSyncEndMidnight();
-    FXS.week = new Set([FXS.viewDay]);
-    fxRenderWeekTabs();
+    FXS.week = new Set([day]);
+    fxRenderWeekPicker();
   }
 
   function fxCloseForm() {
     FXS.formSeq += 1;
-    $('#fxForm').hidden = true;
+    closeDialog();
     FXS.editing = null;
-    lifeClearDirty('fx');
-    fxRenderWeekTabs();   // 表单关掉了，这排按钮要切回「看哪天」的单选模式
   }
 
   async function fxLoad(opts = {}) {
@@ -8883,17 +8503,22 @@ goto('overview');
       if (!d || d.ok === false) {
         const msg = (d && d.error) || '读取失败（网络或密钥问题，请稍后重试）';
         FXS.items = [];
-        $('#fxList').innerHTML = `<div class="empty-inline">${esc(msg)}</div>`;
+        const errList = $('#fxList');
+        if (errList) errList.innerHTML = `<div class="empty-inline">${esc(msg)}</div>`;
         fxMsg(msg, true);
         fxRenderAll();
         return;
       }
       FXS.items = d.items || [];
+      const modesRaw = d.modes || {};
+      for (let i = 0; i < 7; i += 1) {
+        FXS.modes[i] = modesRaw[String(i)] === 'fixed' ? 'fixed' : (modesRaw[String(i)] === 'auto' ? 'auto' : FXS.modes[i]);
+      }
       const list = $('#fxList');
       if (!list) { fxRenderAll(); return; }
       if (!keepMsg) fxMsg('');
       if (!FXS.items.length) {
-        list.innerHTML = '<div class="empty-inline">还没有固定区块。启用区块的日期不再使用自动日程注入。</div>';
+        list.innerHTML = '<div class="empty-inline">还没有固定区块。只有切到「固定」模式的那几天才会用得上。</div>';
         fxRenderAll();
         return;
       }
@@ -8922,7 +8547,7 @@ goto('overview');
     }
   }
 
-  async function fxSave() {
+  async function fxSave(btn) {
     if (FXS.saving || FXS.acting || _authReplaying) return;
     const doing = ($('#fxDoing').value || '').trim();
     if (!doing) { fxMsg('「在做什么」不能为空', true); return; }
@@ -8940,21 +8565,6 @@ goto('overview');
       fxMsg('心情必须是 -40 到 40 的整数', true); return;
     }
     const editingId = FXS.editing ? FXS.editing.id : '';
-    // 这几个星期几，排掉当前编辑项后，若没有别的「启用中」区块覆盖——
-    // 保存后这天会第一次进入「只注入这个区块，其余时段不再自动注入」状态，必须先说清楚再让保存。
-    const newlyBlacked = [...FXS.week].filter((wd) => !FXS.items.some((it) =>
-      it.id !== editingId && it.enabled !== false && (it.weekdays || []).includes(wd)));
-    if (newlyBlacked.length) {
-      const names = newlyBlacked.map((i) => FX_WEEK[i]).join('、');
-      const endShow = end === '24:00' ? '24:00（次日 0 点）' : end;
-      const ok = await confirmAction({
-        title: '这几天会停用自动日程注入',
-        message: `「${names}」目前没有其它启用中的固定区块。保存后，这几天只有 ${start}-${endShow} 这一段会被注入，其余没填的时段不会再用自动日程填充。确定要这样吗？`,
-        okText: '我知道，继续保存',
-        cancelText: '先不保存',
-      });
-      if (!ok) return;
-    }
     const formSeq = FXS.formSeq;
     const item = {
       id: editingId,
@@ -8969,7 +8579,6 @@ goto('overview');
     };
     FXS.saving = true;
     FXS.reqSeq += 1;             // 让保存前的旧列表请求失效
-    const btn = $('#fxSave');
     if (btn) btn.disabled = true;
     try {
       const r = await postAction('life_fixed', { item }, { onSuccess: async () => {
@@ -8988,6 +8597,47 @@ goto('overview');
     }
   }
 
+  // 切「自动/固定」模式——这才是真正决定那天用不用固定区块的开关，区块本身的
+  // 保存/启停不再触碰这件事。切到固定且那天还没有启用区块时，先说清楚会变空日程。
+  async function fxSetMode(day, btnEl) {
+    const cur = FXS.modes[day] === 'fixed' ? 'fixed' : 'auto';
+    const next = cur === 'fixed' ? 'auto' : 'fixed';
+    if (next === 'fixed') {
+      const hasEnabled = FXS.items.some((it) =>
+        it.enabled !== false && (it.weekdays || []).includes(day));
+      const ok = await confirmAction({
+        title: '切换为固定模式',
+        message: hasEnabled
+          ? `「${FX_WEEK[day]}」切成固定模式后，不再使用自动生成的日程，只显示你填的区块，没填的时段是空白。确定切换吗？`
+          : `「${FX_WEEK[day]}」目前还没有任何启用中的区块。切成固定模式后，不再使用自动生成的日程，这天会变成完全空白的日程。确定切换吗？`,
+        okText: '我知道，继续切换',
+        cancelText: '先不切换',
+      });
+      if (!ok) return;
+    }
+    FXS.modeActing = true;
+    if (btnEl) btnEl.disabled = true;
+    try {
+      const r = await postAction('life_fixed', { op: 'set_mode', weekday: day, mode: next }, {
+        onSuccess: async (saved) => {
+          const modes = (saved && saved.modes) || {};
+          for (let i = 0; i < 7; i += 1) {
+            if (modes[String(i)] === 'fixed' || modes[String(i)] === 'auto') FXS.modes[i] = modes[String(i)];
+          }
+          toast(`「${FX_WEEK[day]}」已切到${next === 'fixed' ? '固定' : '自动'}模式`, 'success');
+          fxRenderAll();
+        },
+      });
+      if (r && r.ok === false) toast('切换失败：' + (r.error || '未知错误'), 'warning');
+      else if (!r) toast('切换失败：未完成（可能需要输入访问密钥）', 'warning');
+    } catch (e) {
+      toast('切换失败：' + (e.message || e), 'warning');
+    } finally {
+      FXS.modeActing = false;
+      if (btnEl) btnEl.disabled = false;
+    }
+  }
+
   // 删除/启停的确认与请求逻辑抽成共用函数——列表按钮和表单里新加的「删除/停用」按钮都走这一条路。
   async function fxDeleteOrToggle(kind, id, btnEl) {
     const itemForAct = FXS.items.find((x) => x.id === id);
@@ -8995,20 +8645,6 @@ goto('overview');
       title: '删除固定区块',
       message: '删除这个固定区块？',
     }))) return;
-    // 启用一个原本停用的区块，同样可能让某天第一次失去自动日程注入——提前说清楚。
-    if (kind === 'toggle' && itemForAct && itemForAct.enabled === false) {
-      const newlyBlacked = (itemForAct.weekdays || []).filter((wd) => !FXS.items.some((it) =>
-        it.id !== id && it.enabled !== false && (it.weekdays || []).includes(wd)));
-      if (newlyBlacked.length) {
-        const names = newlyBlacked.map((i) => FX_WEEK[i]).join('、');
-        if (!(await confirmAction({
-          title: '这几天会停用自动日程注入',
-          message: `启用后，「${names}」只有这个区块的时间段会被注入，其余时段不再自动填充。确定启用吗？`,
-          okText: '我知道，继续启用',
-          cancelText: '先不启用',
-        }))) return;
-      }
-    }
     FXS.acting = true;
     FXS.reqSeq += 1;
     if (btnEl) btnEl.disabled = true;
@@ -9023,7 +8659,7 @@ goto('overview');
           const fresh = FXS.items.find((x) => x.id === id);
           if (fresh) {
             FXS.editing = fresh;
-            const toggleBtn2 = $('#fxToggle');
+            const toggleBtn2 = $('#dialogFoot [data-dlg="fx-toggle"]');
             if (toggleBtn2) toggleBtn2.textContent = fresh.enabled === false ? '启用' : '停用';
           }
         }
@@ -9039,39 +8675,33 @@ goto('overview');
   }
 
   document.addEventListener('click', async (ev) => {
-    if (ev.target.closest('#fxAddBtn')) { fxOpenForm(null); return; }
-    if (ev.target.closest('#fxCancel')) { if (!FXS.saving) fxCloseForm(); return; }
-    if (ev.target.closest('#fxSave')) { await fxSave(); return; }
-    const delBtn = ev.target.closest('#fxDelete');
-    if (delBtn) {
-      if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
-      if (FXS.editing) await fxDeleteOrToggle('del', FXS.editing.id, delBtn);
+    if (ev.target.closest('#scheduleAddBtn')) { fxOpenForm(null); return; }
+    const modeBt = ev.target.closest('[data-fx-mode-day]');
+    if (modeBt) {
+      if (FXS.modeActing) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      await fxSetMode(Number(modeBt.dataset.fxModeDay), modeBt);
       return;
     }
-    const toggleBtn = ev.target.closest('#fxToggle');
-    if (toggleBtn) {
-      if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
-      if (FXS.editing) await fxDeleteOrToggle('toggle', FXS.editing.id, toggleBtn);
-      return;
-    }
-    // 时间轴：切星期几 / 点色块编辑 / 点空白按那段时间新增
-    const viewdayBt = ev.target.closest('[data-fx-viewday]');
-    if (viewdayBt) {
-      FXS.viewDay = Number(viewdayBt.dataset.fxViewday);
-      fxRenderAll();
-      return;
-    }
+    // 课程表式周视图：点色块编辑 / 点空白按点击位置新增
     const segBt = ev.target.closest('[data-fx-seg]');
     if (segBt) {
       if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
       const item = FXS.items.find((x) => x.id === segBt.dataset.fxSeg);
       if (item) fxOpenForm(item);
+      fxScrollToForm();
       return;
     }
     const gapBt = ev.target.closest('[data-fx-gap-start]');
     if (gapBt) {
       if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
-      fxOpenFormForGap(Number(gapBt.dataset.fxGapStart), Number(gapBt.dataset.fxGapEnd));
+      const day = Number(gapBt.dataset.fxWgDay);
+      const gapStart = Number(gapBt.dataset.fxGapStart);
+      const gapEnd = Number(gapBt.dataset.fxGapEnd);
+      const rect = gapBt.getBoundingClientRect();
+      const ratio = rect.height > 0 ? (ev.clientY - rect.top) / rect.height : 0;
+      const clickedMin = gapStart + Math.max(0, Math.min(1, ratio)) * (gapEnd - gapStart);
+      fxOpenFormForGap(day, clickedMin, gapStart, gapEnd);
+      fxScrollToForm();
       return;
     }
     const wdBt = ev.target.closest('[data-fx-wd]');
@@ -9079,8 +8709,7 @@ goto('overview');
       if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
       const i = Number(wdBt.dataset.fxWd);
       if (FXS.week.has(i)) FXS.week.delete(i); else FXS.week.add(i);
-      fxRenderWeekTabs();
-      lifeMarkDirty('fx');
+      fxRenderWeekPicker();
       return;
     }
     const act = ev.target.closest('[data-fx-act]');
@@ -9096,6 +8725,55 @@ goto('overview');
     if (kind !== 'del' && kind !== 'toggle') return;
     await fxDeleteOrToggle(kind, id, act);
   });
+
+  // 新增/编辑固定区块的弹窗按钮——走共用弹窗的 foot 区域，和其它功能的保存/删除按钮共用同一个
+  // #dialogFoot，靠各自的 data-dlg 值分流；「取消」复用全站通用的 data-dlg="cancel" → closeDialog()。
+  $('#dialogFoot').addEventListener('click', async (e) => {
+    const saveBtn = e.target.closest('[data-dlg="fx-save"]');
+    if (saveBtn) { await fxSave(saveBtn); return; }
+    const delBtn = e.target.closest('[data-dlg="fx-delete"]');
+    if (delBtn) {
+      if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (FXS.editing) await fxDeleteOrToggle('del', FXS.editing.id, delBtn);
+      return;
+    }
+    const toggleBtn = e.target.closest('[data-dlg="fx-toggle"]');
+    if (toggleBtn) {
+      if (FXS.saving || FXS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (FXS.editing) await fxDeleteOrToggle('toggle', FXS.editing.id, toggleBtn);
+      return;
+    }
+    const tempOverrideBtn = e.target.closest('[data-dlg="fx-temp-override"]');
+    if (tempOverrideBtn) {
+      fxOpenTempOverride();
+      return;
+    }
+  });
+
+  // 「只调整某一天」：不碰这个按星期重复的区块定义，直接带着它的内容去开「只这一天」
+  // 表单，日期默认落在离今天最近的那个符合星期几的日子，用户随时能在表单里再改日期。
+  function fxOpenTempOverride() {
+    const base = FXS.editing;
+    if (!base) return;
+    const todayWd = fxTodayWeekdayIdx();
+    const wds = base.weekdays || [];
+    let targetWd = wds.includes(todayWd) ? todayWd : (wds[0] ?? todayWd);
+    let diff = (targetWd - todayWd + 7) % 7;
+    const d = new Date();
+    d.setDate(d.getDate() + diff);
+    const p = (n) => String(n).padStart(2, '0');
+    const dateStr = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    ltOpenForm(null);
+    $('#ltDoing').value = base.doing || '';
+    $('#ltLabel').value = base.label || '';
+    $('#ltPlace').value = base.place || '';
+    $('#ltDate').value = dateStr;
+    if (base.end !== '24:00') {
+      $('#ltStart').value = base.start || '19:00';
+      $('#ltEnd').value = base.end || '20:30';
+    }
+    toast(`已按「${FX_WEEK[targetWd]}」带过来，日期可以再改`, 'info', 2400);
+  }
 
   document.addEventListener('change', (ev) => {
     if (ev.target && ev.target.id === 'fxEndMidnight') fxSyncEndMidnight();
@@ -9115,8 +8793,8 @@ goto('overview');
   }
 
   function ltMsg(t, err) {
-    const el = $('#ltMsg');
-    if (!el) return;
+    const el = $('#ltFormMsg') || $('#ltMsg');
+    if (!el) { if (err && t) toast(t, 'warning', 4200); return; }
     el.textContent = t || '';
     el.classList.toggle('err', !!err);
   }
@@ -9199,6 +8877,8 @@ goto('overview');
   function ltRenderList() {
     const list = $('#ltList');
     if (!list) return;
+    const hintEl = $('#ltCurrentChatHint');
+    if (hintEl) hintEl.textContent = LTS.loadedKey ? `当前会话：${LTS.loadedKey}` : '当前没有加载会话（去编辑弹窗里选）';
     if (!LTS.loadedKey) {
       if (LTS.loading) {
         list.innerHTML = '<div class="empty-inline">正在加载…</div>';
@@ -9248,7 +8928,10 @@ goto('overview');
 
   async function ltLoad(opts = {}) {
     const keepMsg = !!(opts && opts.keepMsg);
-    const ck = ltKey();
+    // 会话键选择器搬进弹窗了：弹窗开着就用弹窗里那个值（存哪个会话以它为准）；
+    // 弹窗关着（主页面点"刷新"/"查看覆写日期"）就用上一次已经定下来的 LTS.loadedKey，
+    // 不能一上来就读空值，不然主页面的"刷新"会把已加载的会话当场清空。
+    const ck = ltKey() || LTS.loadedKey || '';
     const seq = ++LTS.reqSeq;
     LTS.loading = true;
     LTS.chat_key = ck;
@@ -9263,6 +8946,7 @@ goto('overview');
       ltRenderBlock('');
       ltRenderOverride(null, null);
       if (!keepMsg) ltMsg('');
+      loadEffectiveTimelineOverlay(state.lifeDay);   // 会话清空了，日程预览回落到纯全局视角
       return;
     }
     if (LTS.loadedKey !== ck) {
@@ -9330,13 +9014,83 @@ goto('overview');
       ltRenderOverride(null, null);
       ltMsg(LTS.error, true);
     } finally {
-      if (seq === LTS.reqSeq) LTS.loading = false;
+      if (seq === LTS.reqSeq) {
+        LTS.loading = false;
+        loadEffectiveTimelineOverlay(state.lifeDay);   // 会话键变了/刷新了，日程预览跟着对齐
+      }
     }
+  }
+
+  // 表单模板：和固定区块弹窗一样，值直接烤进字符串，弹窗每次打开都是全新 DOM。
+  function ltFormHTML(item) {
+    const allDay = !!(item && item.all_day);
+    const startVal = item && !allDay ? (item.start || '19:00') : '19:00';
+    const endVal = item && !allDay ? (item.end || '20:30') : '20:30';
+    const ck = item ? LTS.loadedKey : (LTS.loadedKey || '');
+    return `
+      <div class="field-label" style="margin-bottom:12px">会话键<small>${item ? '编辑已有条目，会话固定，不能改' : '选哪个会话就存进哪个会话；没有就先加载一下'}</small>
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input class="field" id="ltChatKey" list="ltChatKeys" type="search"
+                 title="会话键是这个聊天的内部标识，一般直接从下拉列表里选，不用手打"
+                 placeholder="选择或输入会话键，如 onebot_v11-group_123456"
+                 value="${esc(ck)}"${item ? ' disabled' : ''}>
+          <datalist id="ltChatKeys"></datalist>
+        </div>
+      </div>
+      <div class="fx-grid lt-grid">
+        <div class="field-label">在做什么<small>必填，如：赴约吃饭</small>
+          <input class="field" id="ltDoing" placeholder="赴约吃饭" value="${esc(item ? (item.doing || '') : '')}">
+        </div>
+        <div class="field-label">名称<small>可留空</small>
+          <input class="field" id="ltLabel" value="${esc(item ? (item.label || '') : '')}">
+        </div>
+        <div class="field-label">地点<small>可留空</small>
+          <input class="field" id="ltPlace" value="${esc(item ? (item.place || '') : '')}">
+        </div>
+        <div class="field-label">分类
+          <select class="field" id="ltKind">
+            <option value="">自动分类</option>
+            <option value="meal"${item && item.kind === 'meal' ? ' selected' : ''}>饭类</option>
+            <option value="entertainment"${item && item.kind === 'entertainment' ? ' selected' : ''}>娱乐</option>
+            <option value="other"${item && item.kind === 'other' ? ' selected' : ''}>其他</option>
+          </select>
+        </div>
+      </div>
+      <div class="fx-grid lt-grid" style="margin-top:8px">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#6b7280);align-self:end;padding-bottom:9px">
+          <input type="checkbox" id="ltAllDay"${allDay ? ' checked' : ''}> 全天
+        </label>
+        <div class="field-label">日期
+          <input class="field" id="ltDate" type="date" aria-label="日期" value="${esc(item ? (item.date || '') : ltToday())}">
+        </div>
+        <div class="field-label">开始
+          <input class="field" id="ltStart" type="time" step="60" aria-label="开始时间" value="${esc(startVal)}">
+        </div>
+        <div class="field-label">结束
+          <input class="field" id="ltEnd" type="time" step="60" aria-label="结束时间" value="${esc(endVal)}">
+        </div>
+      </div>
+      <div class="field-label" style="margin-top:8px">备注<small>可留空</small>
+        <input class="field" id="ltNote" value="${esc(item ? (item.note || '') : '')}">
+      </div>
+      <div class="lm-hint" id="ltFormMsg" role="status" aria-live="polite"></div>`;
+  }
+
+  function ltFormFootHTML(item) {
+    return `${item ? `<button class="btn sm danger" type="button" data-dlg="lt-delete">删除</button>
+      <button class="btn sm" type="button" data-dlg="lt-toggle">${item.enabled === false ? '启用' : '停用'}</button>` : ''}
+      <div class="dialog-foot-right">
+        <button class="btn" type="button" data-dlg="cancel">取消</button>
+        <button class="btn primary" type="button" data-dlg="lt-save">保存</button>
+      </div>`;
   }
 
   function ltOpenForm(item) {
     if (LTS.saving || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
-    if (!LTS.loadedKey || ltKey() !== LTS.loadedKey) {
+    if (item && !LTS.loadedKey) {
+      // 编辑已有条目：会话键跟着这条数据走，不在这里现选——item 本身就是从已加载
+      // 的会话里取出来的，LTS.loadedKey 理应已经有值，没有说明状态不对，保险拦一下。
       ltMsg('先选择并加载会话键', true);
       return;
     }
@@ -9346,38 +9100,37 @@ goto('overview');
     }
     LTS.formSeq += 1;
     LTS.editing = item || null;
-    LTS.chat_key = LTS.loadedKey;
-    $('#ltDoing').value = item ? (item.doing || '') : '';
-    $('#ltLabel').value = item ? (item.label || '') : '';
-    $('#ltPlace').value = item ? (item.place || '') : '';
-    $('#ltDate').value = item ? (item.date || '') : ltToday();
+    LTS.chat_key = LTS.loadedKey || '';
+    state.scheduleKind = 'temp';
+    dlg.classList.remove('dlg-wide');   // 临时事件没有课程表，用回默认宽度
     LTS.previousStart = item && !item.all_day ? (item.start || '19:00') : '19:00';
     LTS.previousEnd = item && !item.all_day ? (item.end || '20:30') : '20:30';
-    $('#ltStart').value = item ? (item.start || LTS.previousStart) : LTS.previousStart;
-    $('#ltEnd').value = item ? (item.end || LTS.previousEnd) : LTS.previousEnd;
-    $('#ltNote').value = item ? (item.note || '') : '';
-    $('#ltKind').value = item ? (item.kind || '') : '';
-    $('#ltAllDay').checked = !!(item && item.all_day);
-    $('#ltAllDay').dataset.allDay = item && item.all_day ? '1' : '0';
+    openDialog({
+      title: item ? '编辑日程项 · 只这一天' : '新增日程项 · 只这一天',
+      body: ltFormHTML(item),
+      foot: ltFormFootHTML(item),
+    });
     ltSyncAllDay();
-    $('#ltForm').hidden = false;
     ltMsg('');
+    ltLoadChatKeys();   // 会话键选择器搬进弹窗了，每次打开都把下拉列表填一遍
   }
 
   function ltCloseForm() {
     LTS.formSeq += 1;
-    $('#ltForm').hidden = true;
+    closeDialog();
     LTS.editing = null;
-    lifeClearDirty('lt');
   }
 
-  async function ltSave() {
+  async function ltSave(btn) {
     if (LTS.saving || LTS.acting || LTS.loading || _authReplaying) return;
-    const ck = LTS.loadedKey;
-    if (!ck || ltKey() !== ck) {
-      ltMsg('会话已切换，请先加载后再操作', true);
+    const ck = ltKey();
+    if (!ck) { ltMsg('请先填写会话键', true); return; }
+    if (LTS.editing && ck !== LTS.loadedKey) {
+      ltMsg('编辑已有条目时会话键是锁定的，刷新后重试', true);
       return;
     }
+    LTS.loadedKey = ck;   // 新增时，这一步把「存去哪个会话」钉死；不碰 ltLoad() 那套切会话清视图的逻辑，免得把正在保存的弹窗关掉
+    LTS.chat_key = ck;
     const doing = ($('#ltDoing').value || '').trim();
     if (!doing) { ltMsg('「在做什么」不能为空', true); return; }
     const allDay = !!$('#ltAllDay')?.checked;
@@ -9396,7 +9149,6 @@ goto('overview');
     const formSeq = LTS.formSeq;
     LTS.saving = true;
     LTS.reqSeq += 1;             // 保存前的旧列表响应不得覆盖新状态
-    const btn = $('#ltSave');
     if (btn) btn.disabled = true;
     try {
       const r = await postAction('life_temp', { chat_key: ck, item }, { onSuccess: async (saved) => {
@@ -9432,27 +9184,78 @@ goto('overview');
     await ltLoad();
   }
 
+  // 删除/启停的确认与请求逻辑抽成共用函数——列表按钮和弹窗里的「删除/停用」按钮都走这一条路。
+  async function ltDeleteOrToggle(kind, id, btnEl) {
+    const ck = LTS.loadedKey;
+    if (!ck || ltKey() !== ck) {
+      ltMsg('会话已切换，请先加载', true);
+      return;
+    }
+    const item = LTS.items.find((x) => x.id === id);
+    if (!item) return;
+    if (item.source) {
+      ltMsg('来源事件由约定/笔记同步管理，请到约定或笔记里处理', true);
+      return;
+    }
+    if (kind === 'del' && !(await confirmAction({
+      title: '删除临时事件',
+      message: '删除这个临时事件？',
+    }))) return;
+    LTS.acting = true;
+    if (btnEl) btnEl.disabled = true;
+    LTS.reqSeq += 1;
+    try {
+      const want = kind === 'toggle' ? !(item.enabled !== false) : null;
+      const body = kind === 'del'
+        ? { chat_key: ck, op: 'delete', id }
+        : { chat_key: ck, op: 'toggle', id, enabled: want };
+      const r = await postAction('life_temp', body, { onSuccess: async (saved) => {
+        if (LTS.loadedKey !== ck) {
+          toast('操作已完成；当前已切换到其他会话', 'info');
+          return;
+        }
+        if (kind === 'del' && LTS.editing && LTS.editing.id === id) ltCloseForm();
+        LTS.overrideDate = item.date || '';
+        let msg = kind === 'del' ? '已删除' : (want ? '已启用' : '已停用');
+        const rw = saved.rewrite || {};
+        if (kind === 'toggle' && rw.ok) {
+          msg += item.date > ltToday() ? '（已提前重排该日日程）' : '（已按触发时刻改写后续日程）';
+        } else if (kind === 'toggle' && rw.skipped) {
+          msg += '（未改写：' + rw.skipped + '）';
+        }
+        ltMsg(msg);
+        await ltLoad({ keepMsg: true });
+        // 弹窗还开着并且就是刚切换的这条：把「停用/启用」按钮文字跟着刷新。
+        if (kind === 'toggle' && LTS.editing && LTS.editing.id === id) {
+          const fresh = LTS.items.find((x) => x.id === id);
+          if (fresh) {
+            LTS.editing = fresh;
+            const toggleBtn2 = $('#dialogFoot [data-dlg="lt-toggle"]');
+            if (toggleBtn2) toggleBtn2.textContent = fresh.enabled === false ? '启用' : '停用';
+          }
+        }
+      } });
+      if (r && r.ok === false) {
+        ltMsg((kind === 'del' ? '删除失败：' : '操作失败：') + (r.error || '未知错误'), true);
+      } else if (!r) {
+        ltMsg('操作失败：未完成（可能需要输入访问密钥）', true);
+      }
+    } catch (e) {
+      ltMsg('操作失败：' + (e.message || e), true);
+    } finally {
+      LTS.acting = false;
+      if (btnEl) btnEl.disabled = false;
+    }
+  }
+
   document.addEventListener('click', async (ev) => {
-    if (ev.target.closest('#ltAddBtn')) {
-      if (LTS.loading || LTS.saving || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
-      ltOpenForm(null);
-      return;
-    }
-    if (ev.target.closest('#ltCancel')) { if (!LTS.saving) ltCloseForm(); return; }
-    if (ev.target.closest('#ltSave')) {
-      if (LTS.loading || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
-      await ltSave();
-      return;
-    }
     if (ev.target.closest('#ltLoadBtn')) {
       if (LTS.loading || LTS.saving || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
-      if (!(await ltGuardSwitch())) return;
       await ltLoad();
       return;
     }
     if (ev.target.closest('#ltReloadBtn')) {
       if (LTS.loading || LTS.saving || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
-      if (!(await ltGuardSwitch())) return;
       ltMsg('');
       await ltLoadChatKeys();
       await ltLoad();
@@ -9484,81 +9287,41 @@ goto('overview');
       ltOpenForm(item);
       return;
     }
-    if (kind === 'del' && !(await confirmAction({
-      title: '删除临时事件',
-      message: '删除这个临时事件？',
-    }))) return;
-    LTS.acting = true;
-    act.disabled = true;
-    LTS.reqSeq += 1;
-    try {
-      const want = kind === 'toggle' ? !(item.enabled !== false) : null;
-      const body = kind === 'del'
-        ? { chat_key: ck, op: 'delete', id }
-        : { chat_key: ck, op: 'toggle', id, enabled: want };
-      const r = await postAction('life_temp', body, { onSuccess: async (saved) => {
-        if (LTS.loadedKey !== ck) {
-          toast('操作已完成；当前已切换到其他会话', 'info');
-          return;
-        }
-        LTS.overrideDate = item.date || '';
-        let msg = kind === 'del' ? '已删除' : (want ? '已启用' : '已停用');
-        const rw = saved.rewrite || {};
-        if (kind === 'toggle' && rw.ok) {
-          msg += item.date > ltToday() ? '（已提前重排该日日程）' : '（已按触发时刻改写后续日程）';
-        } else if (kind === 'toggle' && rw.skipped) {
-          msg += '（未改写：' + rw.skipped + '）';
-        }
-        ltMsg(msg);
-        await ltLoad({ keepMsg: true });
-      } });
-      if (r && r.ok === false) {
-        ltMsg((kind === 'del' ? '删除失败：' : '操作失败：') + (r.error || '未知错误'), true);
-      } else if (!r) {
-        ltMsg('操作失败：未完成（可能需要输入访问密钥）', true);
-      }
-    } catch (e) {
-      ltMsg('操作失败：' + (e.message || e), true);
-    } finally {
-      LTS.acting = false;
-      act.disabled = false;
+    if (kind !== 'del' && kind !== 'toggle') return;
+    await ltDeleteOrToggle(kind, id, act);
+  });
+
+  // 新增/编辑临时事件的弹窗按钮——同一个 #dialogFoot，靠 data-dlg 值分流。
+  $('#dialogFoot').addEventListener('click', async (e) => {
+    const saveBtn = e.target.closest('[data-dlg="lt-save"]');
+    if (saveBtn) {
+      if (LTS.loading || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      await ltSave(saveBtn);
+      return;
+    }
+    const delBtn = e.target.closest('[data-dlg="lt-delete"]');
+    if (delBtn) {
+      if (LTS.loading || LTS.saving || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (LTS.editing) await ltDeleteOrToggle('del', LTS.editing.id, delBtn);
+      return;
+    }
+    const toggleBtn = e.target.closest('[data-dlg="lt-toggle"]');
+    if (toggleBtn) {
+      if (LTS.loading || LTS.saving || LTS.acting) { toast('有操作正在进行，请稍候', 'info', 1400); return; }
+      if (LTS.editing) await ltDeleteOrToggle('toggle', LTS.editing.id, toggleBtn);
+      return;
     }
   });
 
-  // 切换/重新输入会话键时，ltLoad() 会强制关掉当前表单重置列表视图——
-  // 原先这一步不问就把正在编辑的临时事件表单清掉了，这里先拦一道确认。
-  async function ltGuardSwitch() {
-    if (!$('#ltForm').hidden && state.lifeDirtySources && state.lifeDirtySources.has('lt')) {
-      const ok = await confirmAction({
-        title: '临时事件尚未保存',
-        message: '切换/重新加载会话会丢弃当前未保存的临时事件编辑，确定继续吗？',
-        okText: '放弃修改并继续',
-        cancelText: '留下继续编辑',
-      });
-      if (!ok) return false;
-      lifeClearDirty('lt');
-    }
-    return true;
-  }
-  document.addEventListener('change', async (ev) => {
+  // 临时事件表单也改成弹窗（showModal 期间背后页面点不动）之后，切换会话键这个
+  // 动作在弹窗开着的时候根本点不到——不用再像以前那样先确认一遍会不会丢未保存的编辑。
+  // 会话键选择器搬进弹窗后，这里不能再在改动时直接调 ltLoad()——那套「切会话清视图」
+  // 逻辑会把正在填的弹窗自己关掉。要不要换会话、换哪个，留到点「保存」时再确定。
+  document.addEventListener('change', (ev) => {
     if (!ev.target) return;
-    if (ev.target.id === 'ltChatKey') {
-      const prevKey = LTS.loadedKey;
-      if (!(await ltGuardSwitch())) { ev.target.value = prevKey; return; }
-      ltLoad();
-      return;
-    }
     if (ev.target.id === 'ltAllDay') { ltSyncAllDay(); }
-  });
-  document.addEventListener('keydown', async (ev) => {
-    if (ev.key === 'Enter' && ev.target && ev.target.id === 'ltChatKey') {
-      ev.preventDefault();
-      if (!(await ltGuardSwitch())) return;
-      ltLoad();
-    }
   });
 
 </script>
-
-
-</body></html>
+</body>
+</html>

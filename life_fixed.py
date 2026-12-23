@@ -1,17 +1,21 @@
 """固定式日程：人工填入的周期性区块。
 
 语义（按需求）：
-- 某天只要有启用的固定区块，**这一天不再使用自动日程注入**，也不补齐空白；
+- 每个星期几单独有一个模式：'auto'（自然生成，默认）或 'fixed'（固定展示）；
+  模式存在 weekday_modes 里，和区块本身的 weekdays 分配是两回事；
+- 某天模式是 'fixed' 时，这一天**整天都按固定区块展示，不回落到自动生成**；
+  没填的区块时段就是空日程（不补、也不生成）；
+- 某天模式是 'auto'（默认）时，哪怕这天分配了固定区块也不生效，照常自动生成；
 - 注入只覆盖"此刻落在某个区块内"的情况，没落在任何区块 → 不注入；
 - 多个区块之间**不互相覆盖**：时间重叠就都保留、都进注入。
 
 存储：<插件数据目录>/backgrounds/life_fixed.json
-{"version":1,"items":[
+{"version":1,"weekday_modes":{"0":"fixed","1":"auto"},"items":[
   {"id":"fx_xxx","label":"共鸣理论课","weekdays":[0,2,4],
    "start":"09:00","end":"11:30","doing":"在星炬学院上共鸣理论课",
    "place":"教室","mood":5,"enabled":true}
 ]}
-weekdays: 0=周一 … 6=周日
+weekdays / weekday_modes 的键：0=周一 … 6=周日
 """
 
 from __future__ import annotations
@@ -32,10 +36,40 @@ WRITE_LOCK = threading.RLock()
 _TIME_RE = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
 _END_TIME_RE = re.compile(r"24:00|(?:[01]\d|2[0-3]):[0-5]\d")
 _ID_RE = re.compile(r"fx_[0-9a-f]{8}")
+_VALID_MODES = {"auto", "fixed"}
 
 
 def path(data_dir: Path) -> Path:
     return Path(data_dir) / "backgrounds" / "life_fixed.json"
+
+
+def _normalize_modes(d: Dict[str, Any]) -> Dict[int, str]:
+    """返回 0-6 补全好的星期模式字典。
+
+    - 文件里压根没有 ``weekday_modes`` 字段 → 老文件（这个功能上线前存的），
+      按旧语义迁移：该天已有启用区块就算 fixed，没有就算 auto——
+      不然升级后原本在走固定区块的那几天会突然消失、改走自动生成。
+    - 有 ``weekday_modes`` 但某天缺项 → 新默认 auto（用户已经用过这个功能，
+      缺的那天就是真的还没设置过）。
+    """
+    raw = d.get("weekday_modes")
+    has_raw = isinstance(raw, dict)
+    modes: Dict[int, str] = {}
+    for wd in range(7):
+        val = raw.get(str(wd)) if has_raw else None
+        if val is None and has_raw:
+            val = raw.get(wd)
+        if isinstance(val, str) and val in _VALID_MODES:
+            modes[wd] = val
+        elif has_raw:
+            modes[wd] = "auto"
+        else:
+            has_block = any(
+                x.get("enabled", True) and wd in (x.get("weekdays") or [])
+                for x in (d.get("items") or []) if isinstance(x, dict)
+            )
+            modes[wd] = "fixed" if has_block else "auto"
+    return modes
 
 
 def load(data_dir: Path) -> Dict[str, Any]:
@@ -48,6 +82,7 @@ def load(data_dir: Path) -> Dict[str, Any]:
     d.setdefault("version", 1)
     items = d.get("items")
     d["items"] = items if isinstance(items, list) else []
+    d["weekday_modes"] = {str(k): v for k, v in _normalize_modes(d).items()}
     return d
 
 
@@ -62,7 +97,7 @@ def load_strict(data_dir: Path) -> Dict[str, Any]:
     try:
         raw = p.read_text(encoding="utf-8")
     except FileNotFoundError:
-        return {"version": 1, "items": []}
+        return {"version": 1, "items": [], "weekday_modes": {str(w): "auto" for w in range(7)}}
     except Exception as exc:  # noqa: BLE001
         raise ValueError(f"固定日程读取失败: {exc}") from exc
     try:
@@ -76,6 +111,7 @@ def load_strict(data_dir: Path) -> Dict[str, Any]:
         raise ValueError("固定日程 items 必须是对象数组")
     d.setdefault("version", 1)
     d["items"] = items
+    d["weekday_modes"] = {str(k): v for k, v in _normalize_modes(d).items()}
     return d
 
 
@@ -196,3 +232,36 @@ def render_block(items: List[Dict[str, Any]]) -> str:
 
 def has_any(d: Dict[str, Any], day: Optional[date] = None) -> bool:
     return bool(blocks_for(d, day))
+
+
+def mode_for(d: Dict[str, Any], day: Optional[date] = None) -> str:
+    """某天（按星期几）用的模式：'auto'（自然生成）或 'fixed'（固定展示，未填即空）。"""
+    day = day or date.today()
+    wd = day.weekday()
+    modes = d.get("weekday_modes")
+    if isinstance(modes, dict):
+        val = modes.get(str(wd))
+        if val in _VALID_MODES:
+            return val
+    return "auto"
+
+
+def is_fixed_day(d: Dict[str, Any], day: Optional[date] = None) -> bool:
+    """这天是否整天都按固定区块展示（没填的区块就是空日程，不回落到自动生成）。"""
+    return mode_for(d, day) == "fixed"
+
+
+def set_mode(d: Dict[str, Any], weekday: int, mode: str) -> Dict[str, str]:
+    """设置某个星期几（0=周一...6=周日）的模式，返回补全后的完整 0-6 模式字典。
+
+    就地修改 ``d["weekday_modes"]``；调用方仍需自己 save()。
+    """
+    if mode not in _VALID_MODES:
+        raise ValueError("模式必须是 auto 或 fixed")
+    wd = int(weekday)
+    if not (0 <= wd <= 6):
+        raise ValueError("星期几必须是 0-6")
+    modes = _normalize_modes(d)
+    modes[wd] = mode
+    d["weekday_modes"] = {str(k): v for k, v in modes.items()}
+    return d["weekday_modes"]
