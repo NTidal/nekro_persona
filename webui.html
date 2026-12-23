@@ -8394,9 +8394,24 @@ goto('overview');
     grid.innerHTML = `<div class="fx-wg-corner"></div>${headCells}`
       + `<div class="fx-wg-hours" style="height:${FX_WG_TOTAL_PX}px">${hourLabels}</div>${dayCols}`;
     if (hint) {
-      hint.textContent = anyEnabled
-        ? '「固定」的那几天：色块＝覆盖的时段，只有色块时间内才注入，空白处是空日程；「自动」的那几天：整天都用自然生成的日程，这里的区块（如果有）先晾着不生效'
-        : '所有天目前都是「自动」模式：点表头上的按钮可以把某天切成「固定」，只显示你填的区块';
+      // 提示必须按「实际有哪几天是固定模式」来讲——之前用「有没有生效色块」反推，
+      // 会把「已切成固定但还没填区块」或「区块全停用」误报成「所有天都是自动」。
+      const fixedDays = FX_WEEK.map((_, i) => i).filter((i) => FXS.modes[i] === 'fixed');
+      const autoDays = FX_WEEK.map((_, i) => i).filter((i) => FXS.modes[i] !== 'fixed');
+      const fixedNames = fixedDays.map((i) => FX_WEEK[i]).join('、');
+      if (!fixedDays.length) {
+        hint.textContent = '当前七天都是「自动」模式：整天使用自然生成的日程。'
+          + '点表头的按钮可以把某天切成「固定」，切换后这一天只显示你填的区块。';
+      } else if (!autoDays.length) {
+        hint.textContent = '当前七天都是「固定」模式：只显示你填写的区块，未填的时段为空日程'
+          + (anyEnabled ? '。' : '（目前还没有启用中的区块，这些天的日程会是空的）。')
+          + '点表头按钮可切回「自动」。';
+      } else {
+        hint.textContent = `当前「固定」的日子：${fixedNames}；其余 ${autoDays.length} 天为「自动」。`
+          + (anyEnabled
+            ? '「固定」的日子只注入色块覆盖的时段，空白处算空日程；「自动」的日子整天都走自然生成的日程，这里填的区块先不生效。'
+            : '');
+      }
     }
   }
 
