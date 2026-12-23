@@ -2538,8 +2538,42 @@ body.is-scrolling .dialog-foot {
   border-style: dotted;
   background: var(--surface);
 }
-.lt-grid {
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+/* ── 临时事件弹窗表单：6 栏网格，按语义分配跨度，避免输入框被挤成窄条 ──
+   1 栏 ≈ 110px（弹窗 760px 宽时），所以日期/时间各占 2 栏，其余按内容分配。 */
+.lt-form-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+.lt-form-grid .field-label { min-width: 0; }
+.lt-span-2 { grid-column: span 2; }
+.lt-span-3 { grid-column: span 3; }
+.lt-span-6 { grid-column: span 6; }
+/* 全天开关单独一行，与「忽略起止时间」的说明排在一起，不再孤零零占一个格 */
+.lt-allday {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 12px;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+.lt-allday input[type="checkbox"] { flex: 0 0 auto; margin: 0; }
+.lt-allday small { color: var(--muted); font-size: 10.5px; }
+.lt-form-grid textarea.field {
+  min-height: 62px;
+  resize: vertical;
+  line-height: 1.5;
+}
+@media (max-width: 620px) {
+  .lt-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lt-span-2 { grid-column: span 1; }
+  .lt-span-3 { grid-column: span 2; }
+  .lt-span-6 { grid-column: span 2; }
 }
 
 /* ── 2026-12-21 排版精修：只调整展示，不改变 API 与业务行为 ── */
@@ -9055,51 +9089,54 @@ goto('overview');
     const endVal = item && !allDay ? (item.end || '20:30') : '20:30';
     const ck = item ? LTS.loadedKey : (LTS.loadedKey || '');
     return `
-      <div class="field-label" style="margin-bottom:12px">会话键<small>${item ? '编辑现有条目时会话不可更改' : '条目将保存到所选会话；如无候选请先加载会话列表'}</small>
+      <div class="field-label">会话键
         <div class="search-wrap">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input class="field" id="ltChatKey" list="ltChatKeys" type="search"
-                 title="会话键为聊天的内部标识，建议直接从下拉列表中选择"
-                 placeholder="选择或输入会话键，例如 onebot_v11-group_123456"
+                 title="${item ? '编辑现有条目时会话不可更改' : '条目将保存到所选会话；如无候选请先加载会话列表'}"
+                 placeholder="${item ? '编辑现有条目时会话不可更改' : '选择或输入会话键（必填），可从下拉列表选择'}"
                  value="${esc(ck)}"${item ? ' disabled' : ''}>
           <datalist id="ltChatKeys"></datalist>
         </div>
       </div>
-      <div class="fx-grid lt-grid">
-        <div class="field-label">在做什么<small>必填，例如：赴约吃饭</small>
-          <input class="field" id="ltDoing" placeholder="赴约吃饭" value="${esc(item ? (item.doing || '') : '')}">
+      <div class="lt-form-grid">
+        <div class="field-label lt-span-3">在做什么
+          <input class="field" id="ltDoing" placeholder="在做什么（必填），例如：赴约吃饭"
+                 value="${esc(item ? (item.doing || '') : '')}">
         </div>
-        <div class="field-label">名称<small>可留空</small>
-          <input class="field" id="ltLabel" value="${esc(item ? (item.label || '') : '')}">
-        </div>
-        <div class="field-label">地点<small>可留空</small>
-          <input class="field" id="ltPlace" value="${esc(item ? (item.place || '') : '')}">
-        </div>
-        <div class="field-label">分类
-          <select class="field" id="ltKind">
+        <div class="field-label lt-span-3">分类
+          <select class="field" id="ltKind" title="留空时按「在做什么」自动识别">
             <option value="">自动识别分类</option>
             <option value="meal"${item && item.kind === 'meal' ? ' selected' : ''}>饭类</option>
             <option value="entertainment"${item && item.kind === 'entertainment' ? ' selected' : ''}>娱乐</option>
             <option value="other"${item && item.kind === 'other' ? ' selected' : ''}>其他</option>
           </select>
         </div>
-      </div>
-      <div class="fx-grid lt-grid" style="margin-top:8px">
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#6b7280);align-self:end;padding-bottom:9px">
-          <input type="checkbox" id="ltAllDay"${allDay ? ' checked' : ''}> 全天
-        </label>
-        <div class="field-label">日期
+        <div class="field-label lt-span-3">名称
+          <input class="field" id="ltLabel" placeholder="名称（可选）"
+                 value="${esc(item ? (item.label || '') : '')}">
+        </div>
+        <div class="field-label lt-span-3">地点
+          <input class="field" id="ltPlace" placeholder="地点（可选）"
+                 value="${esc(item ? (item.place || '') : '')}">
+        </div>
+        <div class="field-label lt-span-2">日期
           <input class="field" id="ltDate" type="date" aria-label="日期" value="${esc(item ? (item.date || '') : ltToday())}">
         </div>
-        <div class="field-label">开始
+        <div class="field-label lt-span-2">开始
           <input class="field" id="ltStart" type="time" step="60" aria-label="开始时间" value="${esc(startVal)}">
         </div>
-        <div class="field-label">结束
+        <div class="field-label lt-span-2">结束
           <input class="field" id="ltEnd" type="time" step="60" aria-label="结束时间" value="${esc(endVal)}">
         </div>
-      </div>
-      <div class="field-label" style="margin-top:8px">备注<small>可留空</small>
-        <input class="field" id="ltNote" value="${esc(item ? (item.note || '') : '')}">
+        <label class="lt-allday lt-span-6">
+          <input type="checkbox" id="ltAllDay"${allDay ? ' checked' : ''}>
+          <span>全天</span><small>勾选后按整天安排，不使用开始与结束时间</small>
+        </label>
+        <div class="field-label lt-span-6">备注
+          <textarea class="field" id="ltNote" rows="2"
+                    placeholder="备注（可选），例如：记得带上她爱喝的那款">${esc(item ? (item.note || '') : '')}</textarea>
+        </div>
       </div>
       <div class="lm-hint" id="ltFormMsg" role="status" aria-live="polite"></div>`;
   }
@@ -9129,7 +9166,7 @@ goto('overview');
     LTS.editing = item || null;
     LTS.chat_key = LTS.loadedKey || '';
     state.scheduleKind = 'temp';
-    dlg.classList.remove('dlg-wide');   // 临时事件没有课程表，用回默认宽度
+    dlg.classList.add('dlg-wide');      // 6 栏表单需要比默认 640px 更宽才不挤
     LTS.previousStart = item && !item.all_day ? (item.start || '19:00') : '19:00';
     LTS.previousEnd = item && !item.all_day ? (item.end || '20:30') : '20:30';
     openDialog({
