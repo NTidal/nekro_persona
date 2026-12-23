@@ -741,6 +741,22 @@ input[type="range"]::-moz-range-track { height: 4px; border-radius: 4px; backgro
   transition: background 0.14s ease, border-color 0.14s ease;
 }
 .life-row:hover { background: var(--surface-2); }
+/* 整行就是入口：平时不占位，悬停/键盘聚焦时才露出「调整」提示 */
+.life-row[data-life-adjust] { cursor: pointer; }
+.life-row[data-life-adjust]:focus-visible {
+  outline: 2px solid var(--accent-border);
+  outline-offset: -2px;
+}
+.life-adjust-hint {
+  margin-left: 8px;
+  font-size: 10.5px;
+  color: var(--accent-strong);
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  pointer-events: none;
+}
+.life-row:hover .life-adjust-hint,
+.life-row:focus-visible .life-adjust-hint { opacity: 1; }
 .life-row.now {
   background: var(--accent-soft);
   border-left-color: var(--accent);
@@ -2797,7 +2813,7 @@ body.is-scrolling .dialog-foot {
           </select>
           <button class="btn sm primary" type="button" id="lifeRebuildBtn">重新生成</button>
           <button class="btn sm" type="button" id="lifeRefreshBtn" title="重新拉取日程、固定区块与临时事件列表（有未保存修改会先提醒）">刷新日程数据</button>
-          <button class="btn sm primary" type="button" id="scheduleAddBtn" title="按星期重复的日程模板；只想单独改某一天用下面「日程预览」里的「临时调整」">新增固定区块</button>
+          <button class="btn sm primary" type="button" id="scheduleAddBtn" title="按星期重复的日程模板；只想单独改某一天，直接点下面「日程预览」里的那一段">新增固定区块</button>
         </div>
       </div>
       <div class="card">
@@ -2807,7 +2823,7 @@ body.is-scrolling .dialog-foot {
             <div class="card-subtitle" id="lifeTimelineHint">按段看在做什么</div>
           </div>
           <div class="head-actions">
-            <button class="btn sm" type="button" id="lifeTempAddBtn" title="给当前这一天、当前已加载的会话单独插一条，不影响按星期重复的定义">只这一天 +新增</button>
+            <button class="btn sm" type="button" id="lifeTempAddBtn" title="给当前这一天、当前已加载的会话单独插一条，不影响按星期重复的定义；也可以直接点下面时间轴里的某一段">只这一天 +新增</button>
           </div>
         </div>
         <div class="card-body">
@@ -4569,14 +4585,13 @@ function renderLifeTimelineSegs(segs, dateStr, isToday, sourceTag) {
     return;
   }
   $('#lifeTimeline').innerHTML = '<div class="life-rows">' + segs.map((s, i) => `
-    <div class="life-row${i === hitIdx ? ' now' : ''}" data-start="${Number(s.start) || 0}" data-end="${Number(s.end) || 0}">
+    <div class="life-row${i === hitIdx ? ' now' : ''}" data-start="${Number(s.start) || 0}" data-end="${Number(s.end) || 0}"
+      data-life-adjust="1" role="button" tabindex="0"
+      data-doing="${esc(s.doing || '')}" data-id="${esc(s._id || '')}"
+      title="${s._tag === '临时' ? '编辑这条临时事件' : '把这一段改成这一天的临时调整'}">
       <div class="life-time">${esc(s.window || '')}</div>
-      <div class="life-doing">${esc(s.doing || '')}${s._tag ? ` <span class="badge">${esc(s._tag)}</span>` : ''}
-        <button class="mini-btn" type="button" data-life-adjust="1"
-          data-start="${Number(s.start) || 0}" data-end="${Number(s.end) || 0}"
-          data-doing="${esc(s.doing || '')}" data-id="${esc(s._id || '')}">${s._tag === '临时' ? '编辑' : '临时调整'}</button>
-      </div>
-      <div class="life-feel">${esc(s.feel || '')}${Number(s.mood) ? ` <span class="life-seg-mood">${Number(s.mood) > 0 ? '+' : ''}${Number(s.mood)}</span>` : ''}</div>
+      <div class="life-doing">${esc(s.doing || '')}${s._tag ? ` <span class="badge">${esc(s._tag)}</span>` : ''}</div>
+      <div class="life-feel">${esc(s.feel || '')}${Number(s.mood) ? ` <span class="life-seg-mood">${Number(s.mood) > 0 ? '+' : ''}${Number(s.mood)}</span>` : ''}<span class="life-adjust-hint">${s._tag === '临时' ? '编辑' : '调整'}</span></div>
     </div>`).join('') + '</div>';
   // 打开页面就滚到此刻那一段（否则长日程要手动找）
   state.lifeNowKey = hit ? hit.window : '';
@@ -4870,18 +4885,13 @@ $('#lifeDays').addEventListener('keydown', (e) => {
 $('#lifeRebuildBtn').addEventListener('click', rebuildLife);
 $('#lifePackSave').addEventListener('click', saveLifePack);
 
-// 「日程预览」里每一段旁边的「临时调整」/「编辑」：不是切一个独立的「临时事件」模式，
-// 是直接对着这一条当前显示的日程说「这一天我要单独改一下」——已经是临时事件的就直接
-// 打开编辑，还是自动/固定生成的就带着它的时间+在做什么去开「只这一天」表单新建一条。
-document.addEventListener('click', (ev) => {
-  if (ev.target.closest('#lifeTempAddBtn')) {
-    ltOpenForm(null);
-    $('#ltDate').value = state.lifeDay || ltToday();
-    return;
-  }
-  const btn = ev.target.closest('[data-life-adjust]');
-  if (!btn) return;
-  const id = btn.dataset.id;
+// 「日程预览」的整行就是「临时调整」入口：不切一个独立的「临时事件」模式，而是直接
+// 对着这一条当前显示的日程说「这一天我要单独改一下」——已经是临时事件的就打开编辑，
+// 自动/固定生成的则带着它的时间+在做什么，去开「只这一天」表单新建一条。
+// 不再给每行挂独立按钮：行内没有其它可点元素，整行可点也顺带扩大了触控目标。
+function lifeAdjustRow(row) {
+  if (!row) return;
+  const id = row.dataset.id;
   if (id) {
     if (typeof LTS === 'undefined' || !LTS.loadedKey) {
       toast('这是已有的临时事件，但当前没有加载对应会话，先刷新一下日程预览', 'warning', 3600);
@@ -4891,14 +4901,31 @@ document.addEventListener('click', (ev) => {
     if (existing) { ltOpenForm(existing); return; }
   }
   ltOpenForm(null);
-  $('#ltDoing').value = btn.dataset.doing || '';
+  $('#ltDoing').value = row.dataset.doing || '';
   $('#ltDate').value = state.lifeDay || ltToday();
-  const s = Number(btn.dataset.start) || 0;
-  const e = Number(btn.dataset.end) || 0;
+  const s = Number(row.dataset.start) || 0;
+  const e = Number(row.dataset.end) || 0;
   if (e > s) {
     $('#ltStart').value = fxMinToHM(s);
     $('#ltEnd').value = fxMinToHM(e);
   }
+}
+
+document.addEventListener('click', (ev) => {
+  if (ev.target.closest('#lifeTempAddBtn')) {
+    ltOpenForm(null);
+    $('#ltDate').value = state.lifeDay || ltToday();
+    return;
+  }
+  const row = ev.target.closest('[data-life-adjust]');
+  if (row) lifeAdjustRow(row);
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  const row = ev.target.closest && ev.target.closest('[data-life-adjust]');
+  if (!row) return;
+  ev.preventDefault();
+  lifeAdjustRow(row);
 });
 
 async function redrawLifePersona() {
