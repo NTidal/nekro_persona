@@ -2445,13 +2445,7 @@ body.is-scrolling .dialog-foot {
   font-size: 12px;
   line-height: 1.6;
 }
-.fx-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
-  margin-top: 10px;
-}
-.fx-week-tabs { flex-wrap: wrap; }
+.fx-week-tabs { flex-wrap: wrap; margin-top: 2px; }
 /* 固定式日程：课程表式周视图。横轴=星期，纵轴=00:00~24:00；色块=固定区块，空白=仍走自动日程 */
 .fx-week-grid-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
 .fx-week-grid { display: grid; grid-template-columns: 40px repeat(7, minmax(78px, 1fr)); min-width: 620px; }
@@ -2540,17 +2534,20 @@ body.is-scrolling .dialog-foot {
 }
 /* ── 临时事件弹窗表单：6 栏网格，按语义分配跨度，避免输入框被挤成窄条 ──
    1 栏 ≈ 110px（弹窗 760px 宽时），所以日期/时间各占 2 栏，其余按内容分配。 */
-.lt-form-grid {
+.lt-form-grid,
+.fx-form-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
 }
-.lt-form-grid .field-label { min-width: 0; }
+.lt-form-grid .field-label,
+.fx-form-grid .field-label { min-width: 0; }
 .lt-span-2 { grid-column: span 2; }
 .lt-span-3 { grid-column: span 3; }
 .lt-span-6 { grid-column: span 6; }
-/* 全天开关单独一行，与「忽略起止时间」的说明排在一起，不再孤零零占一个格 */
-.lt-allday {
+/* 整行式开关：全天 / 持续至次日 0 点这类「开关 + 说明」的控件，占满一整行 */
+.lt-allday,
+.fx-rowswitch {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2562,15 +2559,20 @@ body.is-scrolling .dialog-foot {
   color: var(--text-soft);
   cursor: pointer;
 }
-.lt-allday input[type="checkbox"] { flex: 0 0 auto; margin: 0; }
-.lt-allday small { color: var(--muted); font-size: 10.5px; }
+.lt-allday input[type="checkbox"],
+.fx-rowswitch input[type="checkbox"] { flex: 0 0 auto; margin: 0; }
+.lt-allday small,
+.fx-rowswitch small { color: var(--muted); font-size: 10.5px; }
+/* 固定区块的「套用在哪几天」与表单同宽，避免星期按钮缩在左边一小截 */
+.fx-week-tabs .segment { flex: 1 1 auto; min-width: 44px; }
 .lt-form-grid textarea.field {
   min-height: 62px;
   resize: vertical;
   line-height: 1.5;
 }
 @media (max-width: 620px) {
-  .lt-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lt-form-grid,
+  .fx-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lt-span-2 { grid-column: span 1; }
   .lt-span-3 { grid-column: span 2; }
   .lt-span-6 { grid-column: span 2; }
@@ -8452,31 +8454,38 @@ goto('overview');
       </div>
       <div class="lm-hint" id="fxWeekGridHint" style="margin:8px 0 10px"></div>
       <div class="lm-hint" style="margin-bottom:10px">点击表格空白处可按该位置新建时段；点击已有色块可编辑对应时段。</div>
-      <div class="fx-grid">
-        <div class="field-label">在做什么<small>必填，例如：上共鸣理论课</small>
-          <input class="field" id="fxDoing" placeholder="上共鸣理论课" value="${esc(item ? (item.doing || '') : '')}">
+      <div class="fx-form-grid">
+        <div class="field-label lt-span-3">在做什么
+          <input class="field" id="fxDoing" placeholder="在做什么（必填），例如：上共鸣理论课"
+                 value="${esc(item ? (item.doing || '') : '')}">
         </div>
-        <div class="field-label">名称<small>可留空</small>
-          <input class="field" id="fxLabel" value="${esc(item ? (item.label || '') : '')}">
+        <div class="field-label lt-span-3">名称
+          <input class="field" id="fxLabel" placeholder="名称（可选）"
+                 value="${esc(item ? (item.label || '') : '')}">
         </div>
-        <div class="field-label">地点<small>可留空</small>
-          <input class="field" id="fxPlace" value="${esc(item ? (item.place || '') : '')}">
+        <div class="field-label lt-span-3">地点
+          <input class="field" id="fxPlace" placeholder="地点（可选）"
+                 value="${esc(item ? (item.place || '') : '')}">
         </div>
-        <div class="field-label">开始
+        <div class="field-label lt-span-3">心情
+          <input class="field" id="fxMood" type="number" min="-40" max="40" step="1"
+                 placeholder="心情（可选），-40 至 40"
+                 value="${item && item.mood !== null && item.mood !== undefined ? esc(item.mood) : ''}">
+        </div>
+        <div class="field-label lt-span-3">开始
           <input class="field" id="fxStart" type="time" step="60" aria-label="开始时间" value="${esc(item ? (item.start || '') : '09:00')}">
         </div>
-        <div class="field-label">结束
+        <div class="field-label lt-span-3">结束
           <input class="field" id="fxEnd" type="time" step="60" aria-label="结束时间" value="${atMidnight ? '00:00' : esc(item ? (item.end || '') : '11:30')}">
         </div>
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted,#6b7280);align-self:end;padding-bottom:8px">
-          <input type="checkbox" id="fxEndMidnight"${atMidnight ? ' checked' : ''}> 持续至次日 0 点
+        <label class="fx-rowswitch lt-span-6">
+          <input type="checkbox" id="fxEndMidnight"${atMidnight ? ' checked' : ''}>
+          <span>持续至次日 0 点</span><small>勾选后结束时间按次日 0 点计算</small>
         </label>
-        <div class="field-label">心情<small>取值 -40 至 40，数值越大状态越好，可留空</small>
-          <input class="field" id="fxMood" type="number" min="-40" max="40" step="1" value="${item && item.mood !== null && item.mood !== undefined ? esc(item.mood) : ''}">
+        <div class="field-label lt-span-6">套用在哪几天
+          <div class="segmented fx-week-tabs" id="fxWeekTabs" role="group" aria-label="套用在哪几天">${weekBtns}</div>
         </div>
       </div>
-      <div class="field-label" style="margin-top:10px">套用在哪几天<small>可多选</small></div>
-      <div class="segmented fx-week-tabs" id="fxWeekTabs" role="group" aria-label="套用在哪几天">${weekBtns}</div>
       <div class="lm-hint" id="fxFormMsg" role="status" aria-live="polite"></div>`;
   }
 
