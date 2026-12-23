@@ -478,7 +478,7 @@ main { min-width: 0; padding: 32px 34px 70px; }
 .card-title { margin: 0; font-size: 14.5px; }
 .card-subtitle { margin-top: 2px; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
 .card-sub { margin: 3px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.65; }
-/* 「日程项」卡片里把「按星期重复」「只这一天」分成两段，而不是两张独立卡片——
+/* 「日程项」卡片里把「按星期重复」「仅当天」分成两段，而不是两张独立卡片——
    强调它们本质上是同一份日程，只是重复方式不同。 */
 .schedule-sub-head { padding-bottom: 8px; border-bottom: 1px dashed var(--line); margin-bottom: 12px; }
 .schedule-sub-head h3 { margin: 0 0 2px; font-size: 13px; color: var(--text); }
@@ -2859,7 +2859,7 @@ body.is-scrolling .dialog-foot {
             <div class="card-subtitle" id="lifeTimelineHint">按时段查看当日安排</div>
           </div>
           <div class="head-actions">
-            <button class="btn sm" type="button" id="lifeTempAddBtn" title="为当前日期与当前会话新增一条临时安排，不影响按星期重复的模板；也可直接点击下方时间轴中的对应时段">只这一天 +新增</button>
+            <button class="btn sm" type="button" id="lifeTempAddBtn" title="为当前日期与当前会话新增一条临时安排，不影响按星期重复的模板；也可直接点击下方时间轴中的对应时段">新增当天安排</button>
           </div>
         </div>
         <div class="card-body">
@@ -4923,7 +4923,7 @@ $('#lifePackSave').addEventListener('click', saveLifePack);
 
 // 「日程预览」的整行就是「临时调整」入口：不切一个独立的「临时事件」模式，而是直接
 // 对着这一条当前显示的日程说「这一天我要单独改一下」——已经是临时事件的就打开编辑，
-// 自动/固定生成的则带着它的时间+在做什么，去开「只这一天」表单新建一条。
+// 自动/固定生成的则带着它的时间与「在做什么」，去开「仅当天」表单新建一条。
 // 不再给每行挂独立按钮：行内没有其它可点元素，整行可点也顺带扩大了触控目标。
 function lifeAdjustRow(row) {
   if (!row) return;
@@ -8820,7 +8820,7 @@ goto('overview');
     }
   });
 
-  // 「只调整某一天」：不碰这个按星期重复的区块定义，直接带着它的内容去开「只这一天」
+  // 「仅调整当天」：不碰这个按星期重复的区块定义，直接带着它的内容去开「仅当天」
   // 表单，日期默认落在离今天最近的那个符合星期几的日子，用户随时能在表单里再改日期。
   function fxOpenTempOverride() {
     const base = FXS.editing;
