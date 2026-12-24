@@ -4142,6 +4142,9 @@ def build_router(plugin: Any, config: Any, memory: Any, helpers: Dict[str, Any])
             state = await eng.load()
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(status_code=500, detail=f"读取失败: {exc}") from exc
+        # 只裁响应视图、不写库：很久没滚动的实例上，页面也不该把上个月的历史日程
+        # 一并当成「这几天」列出来；真正落盘清理发生在滚动/重排时。
+        _life.prune_old_plans(state, state.date or _life._today())
         seg = eng.segment_at(state) if state.plan else None
         return {
             "enabled": True,

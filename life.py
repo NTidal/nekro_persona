@@ -1195,6 +1195,19 @@ def _shift_date(today: str, days: int) -> str:
     return (base + timedelta(days=int(days))).strftime("%Y-%m-%d")
 
 
+def prune_old_plans(state: "DayState", today: Optional[str] = None) -> int:
+    """只保留「昨天 + 今天 + 之后」的日程骨架，返回清掉的条数。
+
+    ``state.date`` 是最后一次滚动的基准日；没有显式传入 today 时以它为准，
+    这样后台很久没滚动时，页面也不会把上个月的历史日程一并列出来。
+    """
+    base = today or state.date or _today()
+    keep_from = _shift_date(base, -1)
+    before = len(state.plans)
+    state.plans = {d: p for d, p in state.plans.items() if d >= keep_from}
+    return before - len(state.plans)
+
+
 def promise_terms(text: str, limit: int = 5) -> List[str]:
     """抽出能代表这件事的关键词：引号里的原话优先，其次去虚词后的 2-4 字片段。"""
     raw = str(text or "")
@@ -1693,8 +1706,8 @@ class Engine:
     def _plan_tokens(self, days: int) -> int:
         """按天数给输出预算。
 
-        一天 12-18 段大约 2.6k 输出 token；多天不是简单线性 —— 每天的段数会收敛
-        （见 ``_plan_prompt``），但摘要与 JSON 开销还在，所以按 1500/天 给余量。
+        一天 12-18 段大约 2.6k 输出 token；实测三天 12-18 段仍可在 4096 内完整
+        返回，因此多日也按同样的段数要求生成，只按天增加 JSON/摘要的余量。
         """
         # ⚠️ 上限压到 4096：实测把 max_tokens 抬到 6000 时供应商直接返回
         #    "非流式响应内容为空"，比截断更糟（连抢救都没得救）。
@@ -1723,11 +1736,6 @@ class Engine:
             "你在替一个角色安排日子。她的设定如下，日子要贴着这个设定过。\n"
             f"【角色】\n{persona or '（设定缺失，按作息规律、生活平淡的普通人来写）'}"
         )
-        if len(dates) > 1:
-            # 多日时每天段数收敛：3 天 × 18 段塞不进 4096 的输出预算，
-            # 被截断（甚至返回空）就全退兜底。6-10 段足够表达"此刻在做什么"。
-            lo = max(5, lo - 6)
-            hi = max(lo, min(10, hi - 8))
         raw = await self._ask_model(
             self._plan_prompt(state, lo, hi, dates), system=system,
             task=f"life_plan{':' + reason if reason else ''}:{len(dates)}d",
@@ -1775,6 +1783,7 @@ class Engine:
                                              "doings": [s.doing for s in plan.segments]}])[-7:]
 
         state.date = today
+        prune_old_plans(state, today)
         if state.vitals is None:
             state.vitals = self.seed_vitals(state, today)
         await self.save(state)
@@ -1996,7 +2005,7 @@ class Engine:
                 state = await self.rebuild_plans(state, missing,
                                                  reason="daily" if day_changed else "topup")
             # 只保留「昨天 + 今天 + 未来几天」：更早的骨架没有用处，还占注入预算
-            state.plans = {d: p for d, p in state.plans.items() if d >= keep_from}
+            prune_old_plans(state, today)
             if state.vitals is None:
                 state.vitals = self.seed_vitals(state, today)
             state.date = today

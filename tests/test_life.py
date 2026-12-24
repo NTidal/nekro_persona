@@ -806,6 +806,32 @@ class TestHorizon(unittest.TestCase):
         self.assertIn(tomorrow, state.plans)
         self.assertEqual(state.plans[tomorrow].source, "model")
 
+    def test_multi_day_prompt_keeps_full_segment_range(self):
+        """多日生成不能压缩段数：3 天同样按 12-18 段要求。"""
+        today = L._today()
+        dates = [L._shift_date(today, i) for i in range(3)]
+
+        def reply(prompt):
+            self.assertIn("排 12-18 段", prompt)
+            return self._multi_reply(dates)
+
+        engine, _, _ = make_engine(reply=reply,
+                                   cfg=FakeConfig(LIFE_PLAN_HORIZON=3))
+        state = run(engine.ensure_today())
+        self.assertEqual(sorted(state.plans), sorted(dates))
+
+    def test_rebuild_plans_prunes_old_skeletons(self):
+        """手动重排只替换指定日期，但旧的过期骨架必须一并清掉。"""
+        today = L._today()
+        old = L._shift_date(today, -5)
+        engine, _, _ = make_engine(reply=good_plan_json())
+        state = L.DayState(date=today,
+                           plans={old: L.template_plan(), today: L.template_plan()},
+                           vitals=L.Vitals(60, "平静"))
+        state = run(engine.rebuild_plans(state, [today]))
+        self.assertNotIn(old, state.plans)
+        self.assertIn(today, state.plans)
+
     def test_old_days_are_pruned(self):
         today = L._today()
         old = L._shift_date(today, -5)
